@@ -74,4 +74,3 @@ sudo updatectl update component:nvidia-dgx
 
 - **Zero `/etc`, zero `/usr/sbin`, zero host `IMAGE_ID`/`IMAGE_VERSION`:** follows systemd 262 DDI best practices (`extension-release.nvidia-dgx` uses `ID=_any`, `SYSEXT_ID`, `SYSEXT_VERSION_ID`, `SYSEXT_SCOPE=system`, `EXTENSION_RELOAD_MANAGER=1`; `/etc` defaults seed via `tmpfiles.d` `C` rules; CUDA env vars live in `/usr/lib/environment.d/60-cuda.conf`).
 - **Host driver requirement:** GPU execution requires `dakota-nvidia` or `dakota-nvidia-gaming` (this sysext does not ship kernel modules or userspace GL/Vulkan drivers).
-- **Build on `exo`:** `just exo-build` builds via BuildGrid RE, ABI-checks on `dakota:testing`, packs & signs, pushes to local Zot, and publishes the GitHub Release.
