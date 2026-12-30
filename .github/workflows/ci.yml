@@ -43,8 +43,8 @@ jobs:
 
       - name: Lint shell scripts and source updater
         run: |
-          bash -n scripts/*.sh files/nvidia-dgx/nvidia-dgx-status files/openshell/openshell-gateway-register
-          shellcheck scripts/*.sh files/nvidia-dgx/nvidia-dgx-status files/openshell/openshell-gateway-register
+          bash -n scripts/*.sh files/nvidia-dgx/nvidia-dgx-status files/nvidia-dgx/50-nvidia-dgx-menu.sh files/openshell/openshell-gateway-register
+          shellcheck scripts/*.sh files/nvidia-dgx/nvidia-dgx-status files/nvidia-dgx/50-nvidia-dgx-menu.sh files/openshell/openshell-gateway-register
           python3 -m py_compile scripts/build-docs.py scripts/update-sources.py
           python3 scripts/update-sources.py --check-pins
 

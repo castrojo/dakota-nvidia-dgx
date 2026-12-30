@@ -109,6 +109,10 @@ case "$SYSEXT_NAME" in
     test -f "$STAGE_DIR/usr/share/doc/nvidia-dgx/runbooks/05-openshell-sandboxes.md"
     test -f "$STAGE_DIR/usr/share/doc/nvidia-dgx/runbooks/workloads/00-workload-catalog.md"
     test -f "$STAGE_DIR/usr/share/doc/nvidia-dgx/runbooks/workloads/10-autonomous-agents-rag.md"
+    test -x "$STAGE_DIR/usr/libexec/nvidia-dgx-menu"
+    test -x "$STAGE_DIR/usr/share/ublue-os/user-setup.hooks.d/50-nvidia-dgx-menu.sh"
+    test -f "$STAGE_DIR/usr/lib/systemd/user/nvidia-dgx-menu.service"
+    test -L "$STAGE_DIR/usr/lib/systemd/user/graphical-session.target.wants/nvidia-dgx-menu.service"
     ;;
   openshell)
     echo "=== Smoke-testing OpenShell binaries ==="

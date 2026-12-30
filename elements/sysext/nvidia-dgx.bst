@@ -11,6 +11,8 @@ sources:
 - kind: local
   path: files/nvidia-dgx
   directory: dgx-files
+- kind: local
+  path: scripts/menu-entry.sh
 
 (?):
 - arch != 'x86_64':
@@ -112,6 +114,11 @@ config:
 
     # NVIDIA-only Homebrew preinstall drop-in (llmman)
     install -Dm644 dgx-files/nvidia-dgx.Brewfile "$usr/share/ublue-os/homebrew/preinstall.d/nvidia-dgx.Brewfile"
+    install -Dm755 menu-entry.sh "$usr/libexec/nvidia-dgx-menu"
+    install -Dm755 dgx-files/50-nvidia-dgx-menu.sh "$usr/share/ublue-os/user-setup.hooks.d/50-nvidia-dgx-menu.sh"
+    install -Dm644 dgx-files/nvidia-dgx-menu.service "$usr/lib/systemd/user/nvidia-dgx-menu.service"
+    mkdir -p "$usr/lib/systemd/user/graphical-session.target.wants"
+    ln -sf ../nvidia-dgx-menu.service "$usr/lib/systemd/user/graphical-session.target.wants/nvidia-dgx-menu.service"
 
     # Offline self-contained HTML documentation and Runme runbooks
     mkdir -p "$usr/share/doc"

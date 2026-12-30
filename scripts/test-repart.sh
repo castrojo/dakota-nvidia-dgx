@@ -38,6 +38,11 @@ cp files/nvidia-dgx/60-cuda.conf "$tmp/stage/usr/lib/environment.d/60-cuda.conf"
 install -Dm644 files/nvidia-dgx/cuda.sh "$tmp/stage/usr/share/nvidia-dgx/etc/profile.d/cuda.sh"
 install -Dm644 files/nvidia-dgx/dcgm-exporter.container "$tmp/stage/usr/share/nvidia-dgx/quadlets/dcgm-exporter.container"
 install -Dm644 files/nvidia-dgx/nvidia-dgx.Brewfile "$tmp/stage/usr/share/ublue-os/homebrew/preinstall.d/nvidia-dgx.Brewfile"
+install -Dm755 scripts/menu-entry.sh "$tmp/stage/usr/libexec/nvidia-dgx-menu"
+install -Dm755 files/nvidia-dgx/50-nvidia-dgx-menu.sh "$tmp/stage/usr/share/ublue-os/user-setup.hooks.d/50-nvidia-dgx-menu.sh"
+install -Dm644 files/nvidia-dgx/nvidia-dgx-menu.service "$tmp/stage/usr/lib/systemd/user/nvidia-dgx-menu.service"
+mkdir -p "$tmp/stage/usr/lib/systemd/user/graphical-session.target.wants"
+ln -sf ../nvidia-dgx-menu.service "$tmp/stage/usr/lib/systemd/user/graphical-session.target.wants/nvidia-dgx-menu.service"
 
 python3 scripts/build-docs.py --docs-dir docs --version v0.0.0 \
   --output "$tmp/stage/usr/share/doc/nvidia-dgx/index.html"

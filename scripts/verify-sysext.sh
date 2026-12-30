@@ -113,6 +113,10 @@ case "$SYSEXT_NAME" in
       '^/usr/share/doc/nvidia-dgx/runbooks/05-openshell-sandboxes\.md$'
       '^/usr/share/doc/nvidia-dgx/runbooks/workloads/00-workload-catalog\.md$'
       '^/usr/share/doc/nvidia-dgx/runbooks/workloads/10-autonomous-agents-rag\.md$'
+      '^/usr/libexec/nvidia-dgx-menu$'
+      '^/usr/share/ublue-os/user-setup\.hooks\.d/50-nvidia-dgx-menu\.sh$'
+      '^/usr/lib/systemd/user/nvidia-dgx-menu\.service$'
+      '^/usr/lib/systemd/user/graphical-session\.target\.wants/nvidia-dgx-menu\.service$'
       '^/usr/lib/extension-release\.d/extension-release\.nvidia-dgx$'
     )
     ;;

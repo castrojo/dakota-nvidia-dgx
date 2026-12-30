@@ -1,0 +1,12 @@
+[Unit]
+Description=Register NVidia Documentation in GNOME Custom Command Menu
+After=graphical-session.target
+ConditionUser=!@system
+ConditionPathExists=/usr/share/doc/nvidia-dgx/index.html
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/nvidia-dgx-menu install
+
+[Install]
+WantedBy=graphical-session.target

@@ -54,6 +54,11 @@ else:
 print("[" + ", ".join(str(x) for x in order) + "]")
 ' "$CURRENT_ORDER" "$SLOT")"
 
+  EXISTING_ENTRY="$(dconf read "$DCONF_BASE/command${SLOT}" 2>/dev/null || true)"
+  if [ "$EXISTING_ENTRY" = "$ENTRY" ] && [ "$NEW_ORDER" = "$CURRENT_ORDER" ]; then
+    exit 0
+  fi
+
   dconf write "$DCONF_BASE/command${SLOT}" "$ENTRY"
   dconf write "$DCONF_BASE/command-order" "$NEW_ORDER"
   echo "Added 'NVidia Documentation' (command${SLOT}) under 'Documentation' in the command menu."

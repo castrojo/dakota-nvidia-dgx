@@ -178,8 +178,8 @@ menu-uninstall:
 
 # Static shell & Python validation (safe on localhost)
 lint:
-    bash -n scripts/*.sh files/nvidia-dgx/nvidia-dgx-status files/openshell/openshell-gateway-register
-    if command -v shellcheck >/dev/null 2>&1; then shellcheck scripts/*.sh files/nvidia-dgx/nvidia-dgx-status files/openshell/openshell-gateway-register; fi
+    bash -n scripts/*.sh files/nvidia-dgx/nvidia-dgx-status files/nvidia-dgx/50-nvidia-dgx-menu.sh files/openshell/openshell-gateway-register
+    if command -v shellcheck >/dev/null 2>&1; then shellcheck scripts/*.sh files/nvidia-dgx/nvidia-dgx-status files/nvidia-dgx/50-nvidia-dgx-menu.sh files/openshell/openshell-gateway-register; fi
     python3 -m py_compile scripts/build-docs.py scripts/update-sources.py
     python3 scripts/build-docs.py --docs-dir docs --check
     python3 scripts/update-sources.py --check-pins
