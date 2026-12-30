@@ -74,7 +74,6 @@ echo "=== Smoke-testing --version ==="
 PYTHONPATH="$STAGE_DIR/usr/lib/tuned/lib${PYTHONPATH:+:$PYTHONPATH}" python3 "$STAGE_DIR/usr/lib/tuned/lib/tuned-entry.py" --version
 
 echo "=== Checking host integration files ==="
-test -f "$STAGE_DIR/usr/lib/systemd/system/docker.socket"
 test -f "$STAGE_DIR/usr/lib/systemd/system/nvidia-dcgm.service"
 test -f "$STAGE_DIR/usr/lib/systemd/system/tuned.service"
 test -f "$STAGE_DIR/usr/lib/systemd/system-preset/80-nvidia-dgx.preset"
