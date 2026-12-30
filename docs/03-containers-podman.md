@@ -54,7 +54,7 @@ podman run --rm --device "nvidia.com/gpu=${GPU_UUID}" \
 
 ## NVIDIA NGC Containers
 
-Check registry reachability (`401` confirms TLS connectivity), then log in with username `$oauthtoken`:
+Log in to NVIDIA NGC with username `$oauthtoken`:
 
 ```bash {"name":"podman-ngc-reachability","tag":"ci,podman","interactive":"false"}
 code="$(curl -sS -o /dev/null -w '%{http_code}' https://nvcr.io/v2/)"

@@ -24,6 +24,7 @@ CALLOUT_RE = re.compile(
     r"^\s*>\s*\*\*(Note|Info|Tip|Warning|Caution)\*\*\s*$", re.IGNORECASE
 )
 HEADING_RE = re.compile(r"^(#{1,4})\s+(.*?)\s*#*\s*$")
+CI_HEADING_RE = re.compile(r"\(CI\)\s*$", re.IGNORECASE)
 FENCE_RE = re.compile(r"^```([a-zA-Z0-9_+-]*)(?:\s+(\{.*\}))?\s*$")
 KV_ATTR_RE = re.compile(r'([a-zA-Z_][a-zA-Z0-9_-]*)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s,}]+))')
 MD_LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
@@ -242,6 +243,78 @@ def strip_markdown_for_search(md: str) -> str:
     return s.strip()
 
 
+def strip_ci_blocks_for_html(md: str) -> str:
+    """Strip CI-only Runme sections and `tag`='ci' cells from HTML/TOC/search output.
+
+    Source Markdown files retain all CI cells for `runme run --all --tag=ci` and
+    `build-docs.py --check`, while rendered HTML stays focused on end-user docs.
+    """
+    lines = md.splitlines()
+    out: list[str] = []
+    i = 0
+    n = len(lines)
+    in_ci_comment = False
+
+    while i < n:
+        line = lines[i]
+        stripped = line.strip()
+
+        if stripped == "<!-- ci-only:start -->":
+            in_ci_comment = True
+            i += 1
+            continue
+        if stripped == "<!-- ci-only:end -->":
+            in_ci_comment = False
+            i += 1
+            continue
+        if in_ci_comment:
+            i += 1
+            continue
+
+        hm = HEADING_RE.match(line)
+        if hm and CI_HEADING_RE.search(hm.group(2).strip()):
+            sec_level = len(hm.group(1))
+            i += 1
+            in_fence = False
+            while i < n:
+                cur = lines[i]
+                if in_fence:
+                    if cur.startswith("```"):
+                        in_fence = False
+                    i += 1
+                    continue
+                if FENCE_RE.match(cur):
+                    in_fence = True
+                    i += 1
+                    continue
+                nhm = HEADING_RE.match(cur)
+                if nhm and len(nhm.group(1)) <= sec_level:
+                    break
+                i += 1
+            continue
+
+        fm = FENCE_RE.match(line)
+        if fm:
+            attrs = parse_fence_attrs(fm.group(2))
+            tags = [t.lower() for t in parse_tags(attrs)]
+            fence_lines = [line]
+            i += 1
+            while i < n and not lines[i].startswith("```"):
+                fence_lines.append(lines[i])
+                i += 1
+            if i < n:
+                fence_lines.append(lines[i])
+                i += 1
+            if "ci" not in tags:
+                out.extend(fence_lines)
+            continue
+
+        out.append(line)
+        i += 1
+
+    return "\n".join(out)
+
+
 def render_markdown(
     md: str, page_slug: str, file_to_slug: dict[str, str], current_rel: str = ""
 ) -> tuple[str, list[dict[str, Any]]]:
@@ -295,25 +368,12 @@ def render_markdown(
             if i < n:
                 i += 1
             code_text = html.escape("\n".join(code_lines))
-            meta_html = ""
-            if cell_name:
-                tag_badges = "".join(
-                    f'<span class="runme-tag">{html.escape(t)}</span>'
-                    for t in tags[:3]
-                )
-                meta_html = (
-                    f'<span class="runme-meta">'
-                    f'<span class="runme-cell" title="Executable with Runme">runme run {html.escape(cell_name)}</span>'
-                    f"{tag_badges}"
-                    f"</span>"
-                )
             out.append(
                 f'<div class="code-block">'
                 f'<div class="code-header">'
                 f'<span class="code-header-left">'
                 f'<span class="code-lang">{html.escape(lang)}</span>'
-                f"{meta_html}"
-                f"</span>"
+                f'</span>'
                 f'<button type="button" class="copy-btn" aria-label="Copy code">'
                 f'<span class="copy-label">Copy</span></button>'
                 f'</div>'
@@ -517,8 +577,9 @@ def load_pages(docs_dir: Path) -> list[dict[str, Any]]:
         section = str(meta.get("section") or "Documentation")
         description = str(meta.get("description") or "")
         order = int(meta.get("order", 999))
-        rendered_html, toc = render_markdown(body, slug, file_to_slug, rel)
-        search_text = strip_markdown_for_search(body)
+        visible_body = strip_ci_blocks_for_html(body)
+        rendered_html, toc = render_markdown(visible_body, slug, file_to_slug, rel)
+        search_text = strip_markdown_for_search(visible_body)
         raw_pages.append(
             {
                 "slug": slug,
@@ -565,7 +626,7 @@ def check_docs(docs_dir: Path) -> int:
         ids: set[str] = set()
         seen_h: dict[str, int] = {}
         in_fence = False
-        for ln in body.splitlines():
+        for ln in strip_ci_blocks_for_html(body).splitlines():
             if in_fence:
                 if ln.startswith("```"):
                     in_fence = False
