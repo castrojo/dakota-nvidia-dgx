@@ -62,7 +62,7 @@ echo "ComfyUI Quadlet dry-run OK"
 Verifies scaled dot-product attention (the core primitive used by diffusion, audio, video, and VLM transformers) runs cleanly on your GPU:
 
 ```bash {"name":"multimodal-gpu-smoke","tag":"gpu-smoke,multimodal","interactive":"false"}
-podman run --rm --device nvidia.com/gpu=all --ipc=host \
+podman run --rm -i --device nvidia.com/gpu=all --ipc=host \
   nvcr.io/nvidia/pytorch:26.12-py3 \
   python3 - <<'EOF'
 import torch, torch.nn.functional as F

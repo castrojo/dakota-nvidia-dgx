@@ -61,7 +61,7 @@ echo "Unsloth Studio Quadlet dry-run OK"
 ## Single-GPU Smoke Test (CUDA, cuDNN & BF16 GEMM)
 
 ```bash {"name":"pytorch-gpu-smoke","tag":"gpu-smoke,pytorch","interactive":"false"}
-podman run --rm --device nvidia.com/gpu=all --ipc=host \
+podman run --rm -i --device nvidia.com/gpu=all --ipc=host \
   nvcr.io/nvidia/pytorch:26.12-py3 \
   python3 - <<'EOF'
 import time, torch
@@ -122,7 +122,7 @@ Verify Unsloth and TRL's `GRPOTrainer` inside the container:
 
 ```bash {"name":"unsloth-grpo-example","tag":"pytorch","excludeFromRunAll":"true","interactive":"false"}
 mkdir -p "$HOME/.cache/huggingface"
-podman run --rm --device nvidia.com/gpu=all --ipc=host \
+podman run --rm -i --device nvidia.com/gpu=all --ipc=host \
   --ulimit memlock=-1 --ulimit stack=67108864 \
   -v "$HOME/.cache/huggingface":/workspace/.cache/huggingface \
   docker.io/unsloth/unsloth:latest \

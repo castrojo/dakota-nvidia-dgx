@@ -71,9 +71,9 @@ compute-sanitizer "$tmp/saxpy"
 Most AI kernel engineers iterate in Python with **OpenAI Triton** (`@triton.jit`) or **CUTLASS / CuTe DSL** alongside `torch.compile` and PyTorch Profiler before dropping down to raw CUDA C++. Run a fused Triton vector-add kernel inside `nvcr.io/nvidia/pytorch:26.12-py3`:
 
 ```bash {"name":"cuda-triton-kernel","tag":"cuda","excludeFromRunAll":"true","interactive":"false"}
-podman run --rm --device nvidia.com/gpu=all --ipc=host \
+podman run --rm -i --device nvidia.com/gpu=all --ipc=host \
   nvcr.io/nvidia/pytorch:26.12-py3 \
-  python3 - <<'EOF'
+  bash -euo pipefail -c 'cat > /tmp/triton_add.py && python3 /tmp/triton_add.py' <<'EOF'
 import torch, triton, triton.language as tl
 
 @triton.jit
