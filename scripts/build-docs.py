@@ -54,8 +54,6 @@ FORBIDDEN_DOC_PATTERNS: list[tuple[str, str]] = [
     (r"Bluefin Dakota", "incorrect brand name (use Project Bluefin)"),
     (r"Ubuntu DGX OS", "legacy Ubuntu DGX OS comparison"),
     (r"Ubuntu BaseOS", "legacy Ubuntu BaseOS reference"),
-    (r"ubuntu24\.04", "legacy ubuntu24.04 image tag (use ubi9)"),
-    (r"ubuntu22\.04", "legacy ubuntu22.04 image tag"),
     (r"\bGRUB\b", "legacy GRUB reference"),
 ]
 

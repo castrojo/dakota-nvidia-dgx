@@ -47,14 +47,14 @@ Verify that rootless Podman can access your GPU via CDI:
 
 ```bash {"name":"overview-cuda-podman","tag":"gpu-smoke,overview","interactive":"false"}
 podman run --rm --device nvidia.com/gpu=all \
-  nvcr.io/nvidia/cuda:13.5.1-base-ubi9 nvidia-smi
+  nvcr.io/nvidia/cuda:13.5.1-base-ubuntu24.04 nvidia-smi
 ```
 
 Check that the base CUDA container manifest resolves upstream (no GPU required):
 
 ```bash {"name":"overview-verify-images","tag":"ci,overview","interactive":"false"}
-skopeo inspect --raw docker://nvcr.io/nvidia/cuda:13.5.1-base-ubi9 >/dev/null
-echo "Verified nvcr.io/nvidia/cuda:13.5.1-base-ubi9"
+skopeo inspect --raw docker://nvcr.io/nvidia/cuda:13.5.1-base-ubuntu24.04 >/dev/null
+echo "Verified nvcr.io/nvidia/cuda:13.5.1-base-ubuntu24.04"
 ```
 
 ## Where to Go Next

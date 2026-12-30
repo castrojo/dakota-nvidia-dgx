@@ -18,7 +18,7 @@ Move tabular ETL, graph analytics, machine learning, scientific array workloads,
 for img in \
   nvcr.io/nvidia/rapidsai/notebooks:26.12-cuda13 \
   nvcr.io/nvidia/jax:26.12-py3 \
-  nvcr.io/nvidia/nvhpc:26.11-devel-cuda_multi-rockylinux10; do
+  nvcr.io/nvidia/nvhpc:26.11-devel-cuda_multi-ubuntu24.04; do
   skopeo inspect --raw "docker://${img}" >/dev/null
   echo "OK: ${img}"
 done
@@ -56,7 +56,7 @@ Compile GPU-accelerated C++ standard parallelism (`-stdpar=gpu`), OpenACC, or CU
 ```bash {"name":"nvhpc-shell","tag":"rapids","excludeFromRunAll":"true","interactive":"true"}
 podman run --rm -it --device nvidia.com/gpu=all \
   -v "$PWD":/workspace -w /workspace \
-  nvcr.io/nvidia/nvhpc:26.11-devel-cuda_multi-rockylinux10 bash
+  nvcr.io/nvidia/nvhpc:26.11-devel-cuda_multi-ubuntu24.04 bash
 # Inside container:
 # nvc++ -stdpar=gpu -O3 my_parallel_app.cpp -o my_parallel_app
 # nvfortran -acc -O3 my_openacc_app.f90 -o my_openacc_app

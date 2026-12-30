@@ -20,7 +20,7 @@ Project Bluefin manages the OS, GPU toolkit, CLI tools, desktop apps, and contai
 | **DGX sysext toolkit updates** | `updatectl` (`systemd-sysupdate`) | `sudo updatectl update component:nvidia-dgx` |
 | **Desktop GUI apps** | **Bazaar** / Flatpak | `flatpak install flathub <app-id>` |
 | **CLI & AI tools** | Homebrew | `brew install <formula>` (preinstalls `llmman` & `runme`) |
-| **CUDA compilers, `cuda-gdb`, Nsight** | Podman + CDI | `nvcr.io/nvidia/cuda:13.5.1-devel-ubi9` |
+| **CUDA compilers, `cuda-gdb`, Nsight** | Podman + CDI | `nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu24.04` |
 | **AI/ML & data science frameworks** | Podman + CDI | NGC containers (see [Workload Catalog](workloads/00-workload-catalog.md)) |
 | **Persistent GPU services** | Podman Quadlets | `~/.config/containers/systemd/` (`systemctl --user`) |
 | **Networking, VLANs, DNS** | NetworkManager | GNOME Settings -> Network or `nmcli` |
