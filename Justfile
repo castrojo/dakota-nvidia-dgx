@@ -43,6 +43,7 @@ install:
     sudo udevadm control --reload-rules
     sudo udevadm trigger
     sudo ldconfig
+    sudo systemctl reload dbus.service 2>/dev/null || sudo systemctl reload dbus-broker.service 2>/dev/null || true
 
     # Turn on the DGX workstation stack (CDI, DCGM, persistenced, TuneD)
     sudo systemctl stop power-profiles-daemon.service 2>/dev/null || true
@@ -58,6 +59,7 @@ install:
     sudo install -d /etc/systemd/system/systemd-sysext.service.d
     sudo tee /etc/systemd/system/systemd-sysext.service.d/50-nvidia-dgx.conf >/dev/null <<'EOF'
     [Service]
+    ExecStartPost=-/usr/bin/systemctl reload dbus.service
     ExecStartPost=-/usr/bin/systemctl --no-block start nvidia-cdi-refresh.path nvidia-cdi-refresh.service nvidia-dcgm.service nvidia-persistenced.service tuned.service tuned-ppd.service
     EOF
     sudo systemctl daemon-reload
