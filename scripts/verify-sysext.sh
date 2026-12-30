@@ -73,6 +73,8 @@ for required in \
   '^/usr/bin/nv-hostengine$' \
   '^/usr/bin/nvtop$' \
   '^/usr/bin/lshw$' \
+  '^/usr/bin/nvidia-mig-parted$' \
+  '^/usr/bin/nvidia-dgx-status$' \
   '^/usr/bin/tuned$' \
   '^/usr/lib/x86_64-linux-gnu/libcudart\.so\.13$' \
   '^/usr/lib/x86_64-linux-gnu/libcublas\.so\.13$' \
@@ -86,6 +88,12 @@ for required in \
   '^/usr/lib/tmpfiles\.d/nvidia-dgx\.conf$' \
   '^/usr/lib/udev/rules\.d/71-nvidia-ctk\.rules$' \
   '^/usr/lib/environment\.d/60-cuda\.conf$' \
+  '^/usr/share/nvidia-dgx/etc/profile\.d/cuda\.sh$' \
+  '^/usr/share/nvidia-dgx/quadlets/dcgm-exporter\.container$' \
+  '^/usr/share/ublue-os/homebrew/preinstall\.d/nvidia-dgx\.Brewfile$' \
+  '^/usr/share/doc/nvidia-dgx/index\.html$' \
+  '^/usr/share/doc/nvidia-dgx/runbooks/01-overview\.md$' \
+  '^/usr/share/doc/nvidia-dgx/runbooks/workloads/00-workload-catalog\.md$' \
   '^/usr/lib/extension-release\.d/extension-release\.nvidia-dgx$'
 do
   if ! grep -qE "$required" <<< "$LIST_OUT"; then

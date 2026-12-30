@@ -1,0 +1,103 @@
+---
+title: CUDA Kernels, Debugging & Nsight
+section: Hero Workloads
+description: Compile custom CUDA kernels on bare metal or in nvcr.io/nvidia/cuda devel containers with cuda-gdb, compute-sanitizer, and Nsight profilers.
+order: 17
+runme:
+  version: v3
+skipPrompts: true
+---
+
+# CUDA Kernels, Debugging & Nsight
+
+The sysext ships CUDA 13.5.1 (`nvcc`, `compute-sanitizer`, cuDNN, cuBLAS, NCCL) on the host. For `cuda-gdb`, `libnpp`, `libnvjpeg`, or Nsight tools, launch the official `nvcr.io/nvidia/cuda:13.5.1-devel-ubi9` container with rootless **Podman + CDI**.
+
+## Verify Container Manifest (CI)
+
+```bash {"name":"cuda-devel-ci-manifest","tag":"ci,cuda","interactive":"false"}
+skopeo inspect --raw docker://nvcr.io/nvidia/cuda:13.5.1-devel-ubi9 >/dev/null
+echo "OK: nvcr.io/nvidia/cuda:13.5.1-devel-ubi9"
+```
+
+## Verify Host CUDA Toolchain
+
+```bash {"name":"cuda-toolkit-sysext-smoke","tag":"sysext-smoke,cuda","interactive":"false"}
+nvcc --version
+command -v compute-sanitizer >/dev/null
+compute-sanitizer --version
+```
+
+## Single-GPU Smoke Test (SAXPY Kernel + `compute-sanitizer`)
+
+```bash {"name":"cuda-saxpy-gpu-smoke","tag":"gpu-smoke,cuda","interactive":"false"}
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+cat > "$tmp/saxpy.cu" <<'EOF'
+#include <cmath>
+#include <cstdio>
+#include <vector>
+#include <cuda_runtime.h>
+
+__global__ void saxpy(int n, float a, const float *x, float *y) {
+  int i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (i < n) y[i] = a * x[i] + y[i];
+}
+
+int main() {
+  const int n = 1 << 16;
+  std::vector<float> hx(n, 1.0f), hy(n, 2.0f);
+  float *dx = nullptr, *dy = nullptr;
+  cudaMalloc(&dx, n * sizeof(float));
+  cudaMalloc(&dy, n * sizeof(float));
+  cudaMemcpy(dx, hx.data(), n * sizeof(float), cudaMemcpyHostToDevice);
+  cudaMemcpy(dy, hy.data(), n * sizeof(float), cudaMemcpyHostToDevice);
+  saxpy<<<(n + 255) / 256, 256>>>(n, 2.0f, dx, dy);
+  cudaDeviceSynchronize();
+  cudaMemcpy(hy.data(), dy, n * sizeof(float), cudaMemcpyDeviceToHost);
+  cudaFree(dx);
+  cudaFree(dy);
+  float max_err = 0.0f;
+  for (int i = 0; i < n; ++i) max_err = std::fmax(max_err, std::fabs(hy[i] - 4.0f));
+  printf("SAXPY max error: %f\n", max_err);
+  return max_err < 1e-5f ? 0 : 1;
+}
+EOF
+nvcc -O2 -lineinfo "$tmp/saxpy.cu" -o "$tmp/saxpy"
+compute-sanitizer "$tmp/saxpy"
+```
+
+## Debug with `cuda-gdb` in Podman
+
+Add `--cap-add=SYS_PTRACE` so `cuda-gdb` can attach cleanly inside the container:
+
+```bash {"name":"cuda-gdb-container-shell","tag":"cuda","excludeFromRunAll":"true","interactive":"true"}
+podman run --rm -it \
+  --device nvidia.com/gpu=all \
+  --cap-add=SYS_PTRACE \
+  -v "$PWD":/workspace -w /workspace \
+  nvcr.io/nvidia/cuda:13.5.1-devel-ubi9 bash
+# Inside container:
+# nvcc -G -g my_kernel.cu -o my_kernel
+# cuda-gdb ./my_kernel
+```
+
+## Profiling with Nsight Systems (`nsys`) & Nsight Compute (`ncu`)
+
+Grant `PERFMON` capability when collecting hardware performance counters in containers (use `--cap-add=SYS_ADMIN` only if a specific Nsight Compute metric requires unrestricted kernel profiling counters):
+
+```bash {"name":"cuda-nsight-profile","tag":"cuda","excludeFromRunAll":"true","interactive":"false"}
+# Example: capture a timeline report inside a CUDA devel container
+podman run --rm \
+  --device nvidia.com/gpu=all \
+  --cap-add=PERFMON \
+  -v "$PWD":/workspace -w /workspace \
+  nvcr.io/nvidia/cuda:13.5.1-devel-ubi9 \
+  bash -c "command -v nsys >/dev/null && nsys profile -o report ./my_app || echo 'Install nsight-systems in container'"
+```
+
+## Further Reading
+
+- [CUDA C++ Programming Guide](https://docs.nvidia.com/cuda/cuda-c-programming-guide/)
+- [NVIDIA CUDA-GDB Guide](https://docs.nvidia.com/cuda/cuda-gdb/)
+- [NVIDIA Compute Sanitizer](https://docs.nvidia.com/compute-sanitizer/)
+- [NVIDIA Nsight Systems User Guide](https://docs.nvidia.com/nsight-systems/)

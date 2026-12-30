@@ -30,7 +30,7 @@ while IFS= read -r -d '' file; do
   rel="${file#"$STAGE_DIR"}"
   if [ -e "$rel" ] || [ -L "$rel" ]; then
     case "$rel" in
-      /usr/bin/nvidia-ctk|/usr/bin/nvidia-cdi-hook|/usr/lib/systemd/system/nvidia-cdi-refresh.service)
+      /usr/bin/nvidia-ctk|/usr/bin/nvidia-cdi-hook|/usr/lib/systemd/system/nvidia-cdi-refresh.service|/usr/lib/systemd/system/nvidia-cdi-refresh.path)
         echo "ALLOWED OVERLAY (dakota-nvidia): $rel"
         continue
         ;;
@@ -71,6 +71,8 @@ echo "=== Smoke-testing --version ==="
 "$STAGE_DIR/usr/bin/dcgmi" --version || true
 "$STAGE_DIR/usr/bin/nvtop" --version
 "$STAGE_DIR/usr/bin/lshw" -version || true
+"$STAGE_DIR/usr/bin/nvidia-mig-parted" --version || true
+bash -n "$STAGE_DIR/usr/bin/nvidia-dgx-status"
 PYTHONPATH="$STAGE_DIR/usr/lib/tuned/lib${PYTHONPATH:+:$PYTHONPATH}" python3 "$STAGE_DIR/usr/lib/tuned/lib/tuned-entry.py" --version
 
 echo "=== Checking host integration files ==="
@@ -80,4 +82,10 @@ test -f "$STAGE_DIR/usr/lib/systemd/system-preset/80-nvidia-dgx.preset"
 test -f "$STAGE_DIR/usr/lib/tmpfiles.d/nvidia-dgx.conf"
 test -f "$STAGE_DIR/usr/lib/udev/rules.d/71-nvidia-ctk.rules"
 test -f "$STAGE_DIR/usr/lib/environment.d/60-cuda.conf"
+test -f "$STAGE_DIR/usr/share/nvidia-dgx/etc/profile.d/cuda.sh"
+test -f "$STAGE_DIR/usr/share/nvidia-dgx/quadlets/dcgm-exporter.container"
+test -f "$STAGE_DIR/usr/share/ublue-os/homebrew/preinstall.d/nvidia-dgx.Brewfile"
+test -f "$STAGE_DIR/usr/share/doc/nvidia-dgx/index.html"
+test -f "$STAGE_DIR/usr/share/doc/nvidia-dgx/runbooks/01-overview.md"
+test -f "$STAGE_DIR/usr/share/doc/nvidia-dgx/runbooks/workloads/00-workload-catalog.md"
 echo "Dakota ABI verification passed."

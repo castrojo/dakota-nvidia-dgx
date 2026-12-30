@@ -1,0 +1,41 @@
+name: Docs Drift Check
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runme-ci-drift:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            curl \
+            podman \
+            python3 \
+            skopeo
+
+      - name: Install pinned Runme CLI
+        run: |
+          RUNME_VERSION="v3.17.8"
+          RUNME_SHA256="0818929210e2c46e17770f8bffde7538e3f8a5ef379b19a2893a242afc8a6d66"
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          curl -fsSL -o "$tmp/runme.tar.gz" \
+            "https://github.com/runmedev/runme/releases/download/${RUNME_VERSION}/runme_linux_x86_64.tar.gz"
+          echo "${RUNME_SHA256}  ${tmp}/runme.tar.gz" | sha256sum -c -
+          tar -xzf "$tmp/runme.tar.gz" -C "$tmp" runme
+          sudo install -m 0755 "$tmp/runme" /usr/local/bin/runme
+          runme --version
+
+      - name: Validate docs and verify NGC/GHCR manifests
+        run: ./scripts/test-docs-runme.sh --mode=ci

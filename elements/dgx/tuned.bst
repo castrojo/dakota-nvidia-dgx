@@ -51,22 +51,58 @@ config:
     install -Dm644 tuned.py "$tuned/lib/tuned-entry.py"
     install -Dm644 tuned-adm.py "$tuned/lib/tuned-adm-entry.py"
     install -Dm644 tuned-ppd.py "$tuned/lib/tuned-ppd-entry.py"
-    install -d "$tuned/profiles/dakota-nvidia-workstation"
-    cat >"$tuned/profiles/dakota-nvidia-workstation/tuned.conf" <<'EOF'
+    install -d "$tuned/profiles/nvidia-base" \
+      "$tuned/profiles/dakota-nvidia-workstation" \
+      "$tuned/profiles/nvidia-workstation-performance" \
+      "$tuned/profiles/nvidia-low-latency"
+    cat >"$tuned/profiles/nvidia-base/tuned.conf" <<'EOF'
     [main]
-    summary=Dakota NVIDIA workstation (aligned with nvidia-tuned-profiles 25.10-3)
-    include=throughput-performance
+    summary=Base NVIDIA tuning configuration for Project Bluefin
+
+    [cpu]
+    governor=performance
 
     [sysctl]
-    vm.swappiness=10
     vm.max_map_count=2147483642
-    kernel.numa_balancing=0
     fs.inotify.max_user_watches=524288
     fs.inotify.max_user_instances=1024
     net.ipv4.conf.all.arp_announce=2
     net.ipv4.conf.default.arp_announce=2
     net.ipv4.conf.all.arp_ignore=1
     net.ipv4.conf.default.arp_ignore=1
+    EOF
+    cat >"$tuned/profiles/dakota-nvidia-workstation/tuned.conf" <<'EOF'
+    [main]
+    summary=Project Bluefin NVIDIA workstation (aligned with nvidia-tuned-profiles 25.10-3)
+    include=throughput-performance,nvidia-base
+
+    [sysctl]
+    vm.swappiness=10
+    kernel.numa_balancing=0
+    EOF
+    cat >"$tuned/profiles/nvidia-workstation-performance/tuned.conf" <<'EOF'
+    [main]
+    summary=NVIDIA workstation high-performance profile
+    include=dakota-nvidia-workstation
+    EOF
+    cat >"$tuned/profiles/nvidia-low-latency/tuned.conf" <<'EOF'
+    [main]
+    summary=NVIDIA low-latency inference and high-throughput networking profile
+    include=dakota-nvidia-workstation
+
+    [sysctl]
+    vm.swappiness=1
+    vm.dirty_ratio=40
+    vm.dirty_background_ratio=10
+    net.core.rmem_max=268435456
+    net.core.wmem_max=268435456
+    net.core.rmem_default=67108864
+    net.core.wmem_default=67108864
+    net.ipv4.tcp_rmem=4096 87380 134217728
+    net.ipv4.tcp_wmem=4096 65536 134217728
+    net.core.netdev_max_backlog=10000
+    net.core.default_qdisc=fq
+    net.ipv4.tcp_congestion_control=bbr
     EOF
     for name in tuned tuned-adm tuned-ppd; do
       cat >"$root/usr/bin/$name" <<EOF

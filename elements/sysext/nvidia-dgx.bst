@@ -24,7 +24,9 @@ build-depends:
 - dgx/nccl.bst
 - bluefin-nvidia/nvidia-container-toolkit.bst
 - dgx/dcgm.bst
+- dgx/docs.bst
 - dgx/lshw.bst
+- dgx/mig-parted.bst
 - dgx/nvtop.bst
 - dgx/tuned.bst
 
@@ -99,6 +101,21 @@ config:
     cp -a /usr/share/datacenter-gpu-manager-4 "$usr/share/"
     cp -a /usr/share/licenses/dcgm /usr/share/licenses/lshw /usr/share/licenses/nvtop "$licenses/"
 
+    # MIG Partition Editor (nvidia-mig-parted) and health summary helper
+    install -Dm755 /usr/bin/nvidia-mig-parted "$usr/bin/nvidia-mig-parted"
+    install -Dm644 /usr/share/nvidia-mig-manager/config-default.yaml "$usr/share/nvidia-mig-manager/config-default.yaml"
+    cp -a /usr/share/licenses/mig-parted "$licenses/"
+    install -Dm755 dgx-files/nvidia-dgx-status "$usr/bin/nvidia-dgx-status"
+
+    # Rootless Podman Quadlet template for DCGM Prometheus exporter
+    install -Dm644 dgx-files/dcgm-exporter.container "$usr/share/%{extension}/quadlets/dcgm-exporter.container"
+
+    # NVIDIA-only Homebrew preinstall drop-in (llmman)
+    install -Dm644 dgx-files/nvidia-dgx.Brewfile "$usr/share/ublue-os/homebrew/preinstall.d/nvidia-dgx.Brewfile"
+
+    # Offline self-contained HTML documentation
+    install -Dm644 /usr/share/doc/nvidia-dgx/index.html "$usr/share/doc/nvidia-dgx/index.html"
+
     # TuneD (pure Python)
     cp -a /usr/lib/tuned "$usr/lib/"
     install -Dm755 -t "$usr/bin" /usr/bin/tuned /usr/bin/tuned-adm /usr/bin/tuned-ppd
@@ -135,6 +152,7 @@ config:
 
     # /etc config templates (seeded via tmpfiles.d C rules, zero /etc inside sysext)
     install -Dm644 dgx-files/99-nv-limits.conf "$etc_tpl/security/limits.d/99-nv-limits.conf"
+    install -Dm644 dgx-files/cuda.sh "$etc_tpl/profile.d/cuda.sh"
     install -Dm644 dgx-files/nvidia-container-runtime-config.toml "$etc_tpl/nvidia-container-runtime/config.toml"
     install -Dm644 dgx-files/cufile.json "$etc_tpl/cufile.json"
     install -Dm644 dgx-files/active_profile "$etc_tpl/tuned/active_profile"
