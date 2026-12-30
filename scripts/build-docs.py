@@ -696,8 +696,8 @@ def check_docs(docs_dir: Path) -> int:
                 finally:
                     tf_path.unlink(missing_ok=True)
 
-        # Every Hero Workload page (workloads/01-*.md .. 09-*.md) must have ci + gpu-smoke cells
-        if re.match(r"^workloads/0[1-9]-.*\.md$", rel):
+        # Every Hero Workload page (workloads/01-*.md .. 99-*.md, excluding 00-*) must have ci + gpu-smoke cells
+        if re.match(r"^workloads/(?!00-)\d{2}-.*\.md$", rel):
             if "ci" not in page_tags:
                 errors.append(f"{rel}: missing required Runme cell tagged 'ci'")
             if "gpu-smoke" not in page_tags:

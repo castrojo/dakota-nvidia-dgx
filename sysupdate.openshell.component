@@ -1,0 +1,4 @@
+[Component]
+Description=OpenShell agent runtime and rootless Podman gateway for Project Bluefin
+Documentation=https://github.com/castrojo/dakota-nvidia-dgx
+Enabled=true

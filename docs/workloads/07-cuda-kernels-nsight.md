@@ -1,7 +1,7 @@
 ---
 title: CUDA Kernels, Debugging & Nsight
 section: Hero Workloads
-description: Compile custom CUDA kernels on bare metal or in nvcr.io/nvidia/cuda devel containers with cuda-gdb, compute-sanitizer, and Nsight profilers.
+description: "Compile custom CUDA C++ and Python Triton kernels on bare metal or in containers with cuda-gdb, compute-sanitizer, and Nsight profilers."
 order: 17
 runme:
   version: v3
@@ -66,6 +66,33 @@ nvcc -O2 -lineinfo "$tmp/saxpy.cu" -o "$tmp/saxpy"
 compute-sanitizer "$tmp/saxpy"
 ```
 
+## Python GPU Kernels (`@triton.jit` & CUTLASS/CuTe)
+
+Most AI kernel engineers iterate in Python with **OpenAI Triton** (`@triton.jit`) or **CUTLASS / CuTe DSL** alongside `torch.compile` and PyTorch Profiler before dropping down to raw CUDA C++. Run a fused Triton vector-add kernel inside `nvcr.io/nvidia/pytorch:26.12-py3`:
+
+```bash {"name":"cuda-triton-kernel","tag":"cuda","excludeFromRunAll":"true","interactive":"false"}
+podman run --rm --device nvidia.com/gpu=all --ipc=host \
+  nvcr.io/nvidia/pytorch:26.12-py3 \
+  python3 - <<'EOF'
+import torch, triton, triton.language as tl
+
+@triton.jit
+def add_kernel(x_ptr, y_ptr, out_ptr, n_elements, BLOCK: tl.constexpr):
+    pid = tl.program_id(0)
+    offs = pid * BLOCK + tl.arange(0, BLOCK)
+    mask = offs < n_elements
+    tl.store(out_ptr + offs, tl.load(x_ptr + offs, mask=mask) + tl.load(y_ptr + offs, mask=mask), mask=mask)
+
+n = 1 << 20
+x = torch.rand(n, device="cuda", dtype=torch.float16)
+y = torch.rand(n, device="cuda", dtype=torch.float16)
+out = torch.empty_like(x)
+add_kernel[(triton.cdiv(n, 1024),)](x, y, out, n, BLOCK=1024)
+max_err = (out - (x + y)).abs().max().item()
+print(f"Triton {triton.__version__} vector add OK (max_err={max_err})")
+EOF
+```
+
 ## Debug with `cuda-gdb` in Podman
 
 Add `--cap-add=SYS_PTRACE` so `cuda-gdb` can attach cleanly inside the container:
@@ -83,7 +110,7 @@ podman run --rm -it \
 
 ## Profiling with Nsight Systems (`nsys`) & Nsight Compute (`ncu`)
 
-Grant `PERFMON` capability when collecting hardware performance counters in containers (use `--cap-add=SYS_ADMIN` only if a specific Nsight Compute metric requires unrestricted kernel profiling counters):
+Grant `PERFMON` capability when collecting hardware performance counters in containers (use `--cap-add=SYS_ADMIN` only if a specific Nsight Compute metric requires unrestricted kernel profiling counters). Note that `nsys` is also bundled in many NGC PyTorch containers for profiling `torch.compile` and Triton workloads:
 
 ```bash {"name":"cuda-nsight-profile","tag":"cuda","excludeFromRunAll":"true","interactive":"false"}
 # Example: capture a timeline report inside a CUDA devel container
@@ -98,6 +125,7 @@ podman run --rm \
 ## Further Reading
 
 - [CUDA C++ Programming Guide](https://docs.nvidia.com/cuda/cuda-c-programming-guide/)
+- [OpenAI Triton Tutorials](https://triton-lang.org/main/getting-started/tutorials/)
 - [NVIDIA CUDA-GDB Guide](https://docs.nvidia.com/cuda/cuda-gdb/)
 - [NVIDIA Compute Sanitizer](https://docs.nvidia.com/compute-sanitizer/)
 - [NVIDIA Nsight Systems User Guide](https://docs.nvidia.com/nsight-systems/)

@@ -1,0 +1,24 @@
+[Unit]
+Description=OpenShell Gateway
+Documentation=https://github.com/ai-openshell/openshell
+Wants=podman.socket
+After=podman.socket
+ConditionPathExists=/usr/bin/openshell-gateway
+
+[Service]
+Type=simple
+StateDirectory=openshell/gateway
+Environment=OPENSHELL_LOCAL_TLS_DIR=%h/.local/state/openshell/tls
+EnvironmentFile=-%E/openshell/gateway.env
+ExecStartPre=/usr/bin/sh -c 'cfg="${XDG_CONFIG_HOME:-$HOME/.config}/openshell"; mkdir -p "$cfg" && [ -f "$cfg/gateway.toml" ] || cp /usr/share/openshell-gateway/gateway.toml.default "$cfg/gateway.toml"'
+ExecStartPre=/usr/bin/openshell-gateway config preflight
+ExecStartPre=/usr/bin/openshell-gateway generate-certs --output-dir ${OPENSHELL_LOCAL_TLS_DIR} --server-san host.openshell.internal
+ExecStart=/usr/bin/openshell-gateway
+ExecStartPost=-/usr/libexec/openshell/openshell-gateway-register
+Restart=on-failure
+RestartSec=5s
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=default.target

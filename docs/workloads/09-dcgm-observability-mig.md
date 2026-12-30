@@ -1,7 +1,7 @@
 ---
 title: DCGM, Observability & MIG
 section: Hero Workloads
-description: Monitor GPU health, run DCGM diagnostics, deploy the rootless dcgm-exporter Podman Quadlet, and partition MIG-capable GPUs.
+description: "Monitor GPU health, run DCGM diagnostics, inspect power/thermal throttling and power limits, deploy the rootless dcgm-exporter Quadlet, and partition MIG-capable GPUs."
 order: 19
 runme:
   version: v3
@@ -10,7 +10,7 @@ skipPrompts: true
 
 # DCGM, Observability & MIG
 
-Monitor GPU thermals, memory errors, clocks, and health continuously using **DCGM 4.8.0**, **`nvidia-dgx-status`**, **`nvtop`**, and **`nvidia-mig-parted`**.
+Monitor GPU thermals, power limits, memory errors, clocks, and health continuously using **DCGM 4.8.0**, **`nvidia-dgx-status`**, **`nvtop`**, and **`nvidia-mig-parted`**.
 
 ## Verify Exporter Manifest & Quadlet Syntax (CI)
 
@@ -71,6 +71,22 @@ Launch `nvtop` for a full-screen interactive GPU process monitor:
 nvtop
 ```
 
+## Power Limits & Thermal Throttle Diagnostics
+
+High-wattage workstations (for example RTX 5090 builds) and compact AI boxes (such as DGX Spark) frequently hit thermal throttling or PSU spikes during sustained fine-tuning and batch inference. Check live temperature, draw, configured power limit, and active throttle reasons:
+
+```bash {"name":"dcgm-thermal-power-check","tag":"dcgm","excludeFromRunAll":"true","interactive":"false"}
+nvidia-smi --query-gpu=name,temperature.gpu,power.draw,power.limit,clocks_throttle_reasons.active --format=csv
+```
+
+Inspect the hardware min/default/max power envelope and cap wattage if needed (requires persistence mode, which `nvidia-persistenced.service` enables by default):
+
+```bash {"name":"dcgm-power-limit-example","tag":"dcgm","excludeFromRunAll":"true","interactive":"false"}
+nvidia-smi -q -d POWER | head -n 40
+# Example: cap GPU 0 to 450 W for quieter, cooler sustained training
+# sudo nvidia-smi -i 0 -pl 450
+```
+
 ## Deploy Prometheus `dcgm-exporter` as a User Quadlet
 
 ```bash {"name":"dcgm-install-exporter","tag":"dcgm","excludeFromRunAll":"true","interactive":"false"}
@@ -82,6 +98,10 @@ curl -sS http://127.0.0.1:9400/metrics | head -n 20
 ```
 
 ## Declarative MIG Partitioning (`nvidia-mig-parted`)
+
+> **Note**
+>
+> **MIG hardware requirement:** Multi-Instance GPU (`nvidia-mig-parted`) is only supported on datacenter GPUs and select RTX PRO Server SKUs. Consumer GeForce RTX desktop and laptop GPUs do not support MIG partitioning.
 
 ```bash {"name":"dcgm-mig-export","tag":"dcgm","excludeFromRunAll":"true","interactive":"false"}
 nvidia-mig-parted export

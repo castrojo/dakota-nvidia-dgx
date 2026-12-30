@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
-# Integrate (or remove) the NVIDIA DGX stack in the calling user's live desktop
-# session without requiring logout/relogin:
+# Integrate (or remove) the NVIDIA DGX and OpenShell stack in
+# the calling user's live desktop session without requiring logout/relogin:
 #   - applies/clears CUDA & Homebrew env vars in systemd --user / D-Bus
-#   - triggers brew-preinstall immediately so llmman installs/reconciles now
+#   - triggers brew-preinstall immediately so llmman & runme install/reconcile
 #   - adds/removes "NVidia Documentation" in the GNOME Custom Command Menu
+#   - reloads systemd --user and enables/starts (or stops/disables)
+#     podman.socket + openshell-gateway.service
 set -euo pipefail
 
 ACTION="${1:-}"
+MODE="${2:-all}"
 if [ "$ACTION" != "install" ] && [ "$ACTION" != "uninstall" ]; then
-  echo "Usage: $0 install|uninstall" >&2
+  echo "Usage: $0 install|uninstall [--openshell-only]" >&2
+  exit 2
+fi
+if [ "$MODE" != "all" ] && [ "$MODE" != "--openshell-only" ]; then
+  echo "Usage: $0 install|uninstall [--openshell-only]" >&2
   exit 2
 fi
 
@@ -18,7 +25,7 @@ BREW_BIN="/home/linuxbrew/.linuxbrew/bin/brew"
 
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ ! -S "/run/user/$(id -u)/bus" ]; then
   echo "NOTE: No desktop D-Bus session bus detected; skipping live session integration."
-  echo "      Run '$0 $ACTION' from your desktop user session."
+  echo "      Run '$0 $ACTION${MODE:+ $([ "$MODE" = "--openshell-only" ] && echo --openshell-only)}' from your desktop user session."
   exit 0
 fi
 
@@ -48,6 +55,22 @@ run_brew_preinstall() {
   fi
 }
 
+integrate_openshell_install() {
+  systemctl --user daemon-reload 2>/dev/null || true
+  if [ -f /usr/lib/systemd/user/openshell-gateway.service ]; then
+    echo "Enabling podman.socket and openshell-gateway.service..."
+    systemctl --user enable --now podman.socket openshell-gateway.service || \
+      echo "NOTE: openshell-gateway.service did not start immediately (check: journalctl --user -u openshell-gateway.service)."
+  else
+    echo "NOTE: openshell-gateway.service not present; skipping OpenShell activation."
+  fi
+}
+
+integrate_openshell_uninstall() {
+  systemctl --user disable --now openshell-gateway.service 2>/dev/null || true
+  systemctl --user daemon-reload 2>/dev/null || true
+}
+
 update_env_list() {
   local mode="$1"
   local current="$2"
@@ -67,6 +90,15 @@ elif mode == "remove":
 print(":".join(parts))
 ' "$mode" "$current" "$@"
 }
+
+if [ "$MODE" = "--openshell-only" ]; then
+  if [ "$ACTION" = "install" ]; then
+    integrate_openshell_install
+  else
+    integrate_openshell_uninstall
+  fi
+  exit 0
+fi
 
 if [ "$ACTION" = "install" ]; then
   # 1. Push CUDA & Homebrew env into the live user session (no relogin required)
@@ -98,19 +130,25 @@ if [ "$ACTION" = "install" ]; then
   fi
   echo "Applied CUDA and Homebrew environment variables to the live session (no relogin needed)."
 
-  # 2. Trigger brew-preinstall immediately so llmman installs right away
+  # 2. Trigger brew-preinstall immediately so llmman & runme install right away
   run_brew_preinstall
 
-  # 3. Wire "NVidia Documentation" into the GNOME command menu
+  # 3. Enable & start OpenShell gateway user service live
+  integrate_openshell_install
+
+  # 4. Wire "NVidia Documentation" into the GNOME command menu
   "$SCRIPT_DIR/menu-entry.sh" install
 else
-  # 1. Remove "NVidia Documentation" from the GNOME command menu
+  # 1. Stop and disable OpenShell gateway before/after unmerge cleanly
+  integrate_openshell_uninstall
+
+  # 2. Remove "NVidia Documentation" from the GNOME command menu
   "$SCRIPT_DIR/menu-entry.sh" uninstall
 
-  # 2. Reconcile brew-preinstall (must run after systemd-sysext unmerge)
+  # 3. Reconcile brew-preinstall (must run after systemd-sysext unmerge)
   run_brew_preinstall
 
-  # 3. Remove CUDA env vars from the live user session
+  # 4. Remove CUDA env vars from the live user session
   systemctl --user unset-environment CUDA_HOME CUDA_PATH CUDAToolkit_ROOT 2>/dev/null || true
 
   cur_path="$(get_user_env PATH)"

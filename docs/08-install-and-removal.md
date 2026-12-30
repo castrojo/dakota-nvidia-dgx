@@ -1,7 +1,7 @@
 ---
 title: Installation & Removal
 section: Operations & Reference
-description: Reference for what the installer configures, setting up additional Project Bluefin workstations, manual sysupdate installation, and clean removal.
+description: "Install, manually deploy, or remove the nvidia-dgx and openshell sysexts."
 order: 32
 runme:
   version: v3
@@ -10,26 +10,13 @@ skipPrompts: true
 
 # Installation & Removal
 
-> **Info**
->
-> If you opened this guide from the **NVidia Documentation** entry in your desktop menu, the `nvidia-dgx` sysext is **already installed and active** on this workstation. Use this page as a reference to see what `just install` configured, provision another Project Bluefin machine, install manually without cloning, or cleanly remove the sysext.
-
-## Prerequisites
-
-1. A Project Bluefin host running an NVIDIA image (`dakota-nvidia` or `dakota-nvidia-gaming`).
-2. A working NVIDIA host driver:
+Requires a Project Bluefin NVIDIA image (`dakota-nvidia` or `dakota-nvidia-gaming`).
 
 ```bash {"name":"install-check-driver","tag":"gpu-smoke,install","interactive":"false"}
 nvidia-smi
 ```
 
-> **Note**
->
-> The sysext relies on the host image's signed open NVIDIA kernel modules and `libcuda.so.1` / `libnvidia-ml.so.1`. It does not function on non-NVIDIA images.
-
-## Quick Install (Recommended)
-
-Clone the repository and run the automated installer:
+## Quick Install
 
 ```bash {"name":"install-quick","tag":"install","excludeFromRunAll":"true","interactive":"false"}
 git clone https://github.com/castrojo/dakota-nvidia-dgx.git
@@ -37,29 +24,13 @@ cd dakota-nvidia-dgx
 just install
 ```
 
-`just install` performs the complete setup:
-
-- Installs the `dm-verity` certificate into `/etc/verity.d/nvidia-dgx-sysext-verity.crt`.
-- Idempotently appends the OpenPGP key to `/etc/systemd/import-pubring.pgp` (or `.gpg` on test hosts).
-- Installs the `systemd-sysupdate` component and transfer definitions.
-- Downloads, verifies, and merges the signed DDI with `--image-policy=root=signed`.
-- Runs `systemd-sysusers`, `systemd-tmpfiles --create /usr/lib/tmpfiles.d/nvidia-dgx.conf`, `udevadm`, `ldconfig`, and reloads D-Bus.
-- Stops `power-profiles-daemon`, enables and starts `nvidia-cdi-refresh.path`, `nvidia-dcgm.service`, `nvidia-persistenced.service`, `tuned.service`, and `tuned-ppd.service`, and triggers `nvidia-cdi-refresh.service`.
-- Installs a `systemd-sysext.service.d/50-nvidia-dgx.conf` drop-in so those services start automatically on every boot after the sysext merges.
-- Pushes CUDA and Homebrew environment variables into your live `systemd --user` / D-Bus session (no logout/relogin required).
-- Triggers `brew-preinstall` immediately so **`llmman`** and **`runme`** are installed via `/usr/share/ublue-os/homebrew/preinstall.d/nvidia-dgx.Brewfile`.
-- Ships runnable Markdown notebooks at `/usr/share/doc/nvidia-dgx/runbooks/` alongside the offline HTML guide.
-- Adds **NVidia Documentation** right under **Documentation** in your GNOME command menu.
-
-Everything is active immediately — just open a new terminal (or run `source /etc/profile.d/cuda.sh` in an already-open shell).
+Open a new terminal (or run `source /etc/profile.d/cuda.sh` in an existing shell).
 
 ## Manual Install (Without Cloning)
 
-If you prefer not to clone the repository, install directly from the latest GitHub Release:
-
 ```bash {"name":"install-manual","tag":"install","excludeFromRunAll":"true","interactive":"false"}
 RELEASE_URL="https://github.com/castrojo/dakota-nvidia-dgx/releases/latest/download"
-sudo install -d /etc/verity.d /etc/sysupdate.nvidia-dgx.d /etc/systemd
+sudo install -d /etc/verity.d /etc/sysupdate.nvidia-dgx.d /etc/sysupdate.openshell.d /etc/systemd
 
 curl -fsSL "$RELEASE_URL/nvidia-dgx-sysext-verity.crt" | sudo tee /etc/verity.d/nvidia-dgx-sysext-verity.crt >/dev/null
 if [ -f /etc/systemd/import-pubring.gpg ] && [ ! -f /etc/systemd/import-pubring.pgp ]; then
@@ -70,8 +41,11 @@ fi
 curl -fsSL "$RELEASE_URL/nvidia-dgx-sysext-gpg.pgp" | sudo tee -a "$KEYRING" >/dev/null
 curl -fsSL "$RELEASE_URL/sysupdate.nvidia-dgx.component" | sudo tee /etc/sysupdate.nvidia-dgx.component >/dev/null
 curl -fsSL "$RELEASE_URL/50-nvidia-dgx.transfer" | sudo tee /etc/sysupdate.nvidia-dgx.d/50-nvidia-dgx.transfer >/dev/null
+curl -fsSL "$RELEASE_URL/sysupdate.openshell.component" | sudo tee /etc/sysupdate.openshell.component >/dev/null
+curl -fsSL "$RELEASE_URL/50-openshell.transfer" | sudo tee /etc/sysupdate.openshell.d/50-openshell.transfer >/dev/null
 
 sudo /usr/lib/systemd/systemd-sysupdate --component=nvidia-dgx update
+sudo /usr/lib/systemd/systemd-sysupdate --component=openshell update
 sudo systemctl enable --now systemd-sysext.service
 sudo systemd-sysext --image-policy=root=signed refresh
 sudo systemd-sysusers
@@ -96,22 +70,23 @@ ExecStartPost=-/usr/bin/systemctl --no-block start nvidia-cdi-refresh.path nvidi
 EOF
 sudo systemctl daemon-reload
 
-# Trigger llmman and runme preinstall immediately in the current user session
+systemctl --user daemon-reload
+systemctl --user enable --now podman.socket openshell-gateway.service
 systemctl --user start brew-preinstall.service 2>/dev/null || true
 ```
 
-> **Tip**
->
-> Open this documentation offline from your terminal at any time:
-> `xdg-open /usr/share/doc/nvidia-dgx/index.html`
+## Standalone OpenShell & Uninstalling
 
-## Uninstalling
-
-To remove the sysext, drop the command menu entry, and cleanly restore `power-profiles-daemon`:
+```bash {"name":"install-openshell-only","tag":"install","excludeFromRunAll":"true","interactive":"false"}
+cd dakota-nvidia-dgx
+just install-openshell
+# Remove only OpenShell:
+# just uninstall-openshell
+```
 
 ```bash {"name":"install-uninstall","tag":"install","excludeFromRunAll":"true","interactive":"false"}
 cd dakota-nvidia-dgx
 just uninstall
 ```
 
-Your user data and any custom files under `/etc` (such as custom TuneD profiles in `/etc/tuned/profiles/`) are preserved.
+User data (`~/.config/openshell/`, `~/.local/state/openshell/`) and `/etc` edits are preserved.

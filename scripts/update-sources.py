@@ -32,7 +32,10 @@ DAKOTA_PATCH_QUEUES = (
 )
 KEEP_PATCH_GLOBS = ("01[0-9][0-9]-*",)
 
-SYSEXT_EL = "sysext/nvidia-dgx.bst"
+SYSEXT_ELS = (
+    "sysext/nvidia-dgx.bst",
+    "sysext/openshell.bst",
+)
 
 _GIT_SOURCE = re.compile(
     r"^(?P<indent>[ \t]*)- kind: (?:git_repo|git)[ \t]*\n"
@@ -198,10 +201,10 @@ def follow_dakota() -> None:
             _mirror_patch_queue(tmp_path, rel)
 
 
-def _read_extension_version(sysext_text: str) -> str:
+def _read_extension_version(sysext_text: str, label: str) -> str:
     match = re.search(r"^\s*extension-version:\s*'([^']+)'\s*$", sysext_text, re.MULTILINE)
     if not match:
-        raise ValueError(f"Could not find extension-version in {SYSEXT_EL}")
+        raise ValueError(f"Could not find extension-version in {label}")
     return match.group(1)
 
 
@@ -234,36 +237,39 @@ def bump_version() -> str:
     ver_no_v = new_tag.removeprefix("v")
     version_file.write_text(f"{new_tag}\n", encoding="utf-8")
 
-    sysext_path = ROOT / "elements" / SYSEXT_EL
-    sysext_text = sysext_path.read_text(encoding="utf-8")
-    updated, count = re.subn(
-        r"^(\s*extension-version:\s*)'[^']+'(\s*)$",
-        rf"\g<1>'{ver_no_v}'\g<2>",
-        sysext_text,
-        count=1,
-        flags=re.MULTILINE,
-    )
-    if count != 1:
-        raise ValueError(f"Expected single extension-version field in {SYSEXT_EL}")
-    sysext_path.write_text(updated, encoding="utf-8")
+    for sysext_el in SYSEXT_ELS:
+        sysext_path = ROOT / "elements" / sysext_el
+        sysext_text = sysext_path.read_text(encoding="utf-8")
+        updated, count = re.subn(
+            r"^(\s*extension-version:\s*)'[^']+'(\s*)$",
+            rf"\g<1>'{ver_no_v}'\g<2>",
+            sysext_text,
+            count=1,
+            flags=re.MULTILINE,
+        )
+        if count != 1:
+            raise ValueError(f"Expected single extension-version field in {sysext_el}")
+        sysext_path.write_text(updated, encoding="utf-8")
     print(new_tag)
     return new_tag
 
 
 def check_pins() -> None:
-    sysext_path = ROOT / "elements" / SYSEXT_EL
-    if not sysext_path.is_file():
-        raise SystemExit(f"MISSING sysext element: elements/{SYSEXT_EL}")
-
     version_str = (ROOT / "VERSION").read_text(encoding="utf-8").strip().removeprefix("v")
-    sysext_text = sysext_path.read_text(encoding="utf-8")
-    ext_ver = _read_extension_version(sysext_text)
-    if version_str != ext_ver:
-        raise SystemExit(
-            f"VERSION MISMATCH: VERSION is '{version_str}', "
-            f"but {SYSEXT_EL} extension-version is '{ext_ver}'"
-        )
-    print(f"Pins OK: elements/{SYSEXT_EL} present, version={version_str}")
+    checked = []
+    for sysext_el in SYSEXT_ELS:
+        sysext_path = ROOT / "elements" / sysext_el
+        if not sysext_path.is_file():
+            raise SystemExit(f"MISSING sysext element: elements/{sysext_el}")
+        sysext_text = sysext_path.read_text(encoding="utf-8")
+        ext_ver = _read_extension_version(sysext_text, sysext_el)
+        if version_str != ext_ver:
+            raise SystemExit(
+                f"VERSION MISMATCH: VERSION is '{version_str}', "
+                f"but {sysext_el} extension-version is '{ext_ver}'"
+            )
+        checked.append(f"elements/{sysext_el}")
+    print(f"Pins OK: {', '.join(checked)} present, version={version_str}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -281,7 +287,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check-pins",
         action="store_true",
-        help="Offline check that sysext/nvidia-dgx.bst exists and VERSION/extension-version match",
+        help="Offline check that sysext elements exist and VERSION/extension-version match",
     )
     args = parser.parse_args(argv)
 

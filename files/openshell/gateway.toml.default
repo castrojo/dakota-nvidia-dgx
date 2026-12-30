@@ -1,0 +1,11 @@
+# Default OpenShell gateway configuration for Project Bluefin (rootless Podman).
+# Copied to ~/.config/openshell/gateway.toml on first start of openshell-gateway.service
+# if no user config exists. Edit ~/.config/openshell/gateway.toml to customize.
+[openshell]
+version = 2
+
+[openshell.gateway]
+compute_driver = "podman"
+
+[openshell.drivers.podman]
+health_check_interval_secs = 10

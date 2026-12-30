@@ -1,7 +1,7 @@
 ---
 title: LLM Serving (vLLM, SGLang & NIM)
 section: Hero Workloads
-description: High-throughput single-GPU OpenAI-compatible LLM and VLM serving with vLLM, SGLang, and NVIDIA NIM via rootless Podman Quadlets.
+description: "High-throughput single-GPU OpenAI-compatible LLM and agent serving with vLLM, SGLang (RadixAttention), FP8/NVFP4 quantization, and NVIDIA NIM via rootless Podman Quadlets."
 order: 12
 runme:
   version: v3
@@ -10,7 +10,7 @@ skipPrompts: true
 
 # LLM Serving (`vLLM`, `SGLang` & `NVIDIA NIM`)
 
-For continuous batching, PagedAttention, FP8 KV caches, and production OpenAI-compatible APIs on a single GPU, run **vLLM**, **SGLang**, or **NVIDIA NIM** in rootless **Podman + CDI**.
+For continuous batching, PagedAttention, FP8 KV caches, tool-calling and reasoning parsers, and long-context OpenAI-compatible APIs (32K–128K+), run **vLLM**, **SGLang**, or **NVIDIA NIM** in rootless **Podman + CDI**.
 
 ## Verify Container Manifests & Quadlet Syntax (CI)
 
@@ -41,9 +41,9 @@ After=network-online.target
 Image=nvcr.io/nvidia/vllm:26.12-py3
 AddDevice=nvidia.com/gpu=all
 PodmanArgs=--ipc=host
-PublishPort=8000:8000
+PublishPort=127.0.0.1:8000:8000
 Volume=%h/.cache/huggingface:/root/.cache/huggingface
-Exec=vllm serve Qwen/Qwen2.5-7B-Instruct --host 0.0.0.0 --port 8000 --gpu-memory-utilization 0.85 --max-model-len 8192
+Exec=vllm serve Qwen/Qwen3-8B --host 0.0.0.0 --port 8000 --gpu-memory-utilization 0.80 --max-model-len 32768 --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3
 
 [Service]
 Restart=on-failure
@@ -67,48 +67,62 @@ podman run --rm --device nvidia.com/gpu=all --ipc=host \
 
 ## Launch vLLM Server
 
-Tune `--gpu-memory-utilization` and `--max-model-len` to fit your workstation's VRAM alongside desktop compositors:
+Modern coding and agent harnesses depend on structured tool calling (`--enable-auto-tool-choice --tool-call-parser`), separated thinking traces (`--reasoning-parser`), and long contexts backed by FP8 KV cache compression:
 
 ```bash {"name":"vllm-serve-local","tag":"vllm","excludeFromRunAll":"true","interactive":"false"}
 mkdir -p ~/.cache/huggingface
-podman run --rm -it --device nvidia.com/gpu=all \
+podman run --rm --device nvidia.com/gpu=all \
   --ipc=host \
   -p 8000:8000 \
   -v "$HOME/.cache/huggingface":/root/.cache/huggingface \
   nvcr.io/nvidia/vllm:26.12-py3 \
-  vllm serve Qwen/Qwen2.5-7B-Instruct \
+  vllm serve Qwen/Qwen3-8B \
     --host 0.0.0.0 --port 8000 \
-    --gpu-memory-utilization 0.85 \
-    --max-model-len 8192
+    --gpu-memory-utilization 0.80 \
+    --max-model-len 32768 \
+    --kv-cache-dtype fp8 \
+    --enable-auto-tool-choice \
+    --tool-call-parser hermes \
+    --reasoning-parser qwen3
 ```
 
-## Launch SGLang Server
+> **Tip**
+>
+> **Desktop / UMA safety & quantization:** On Wayland workstations or unified-memory systems (such as DGX Spark), keep `--gpu-memory-utilization` around `0.75–0.80` to avoid desktop compositor hitching or aggressive UMA swapping. For larger MoE and reasoning models (such as Qwen3-Coder, Nemotron-3, or DeepSeek-V4 Flash checkpoints), use `--quantization fp8` on Ada/Hopper/Blackwell GPUs or pre-quantized **NVFP4** checkpoints on Blackwell GPUs (`RTX 5090`, `RTX PRO 6000 Blackwell`, `GB10`).
+
+## Launch SGLang Server (Prefix Caching for Multi-Turn Agents)
+
+Pick **vLLM** for the broadest out-of-the-box model and quantization catalog. Pick **SGLang** when running multi-turn coding agents or structured generation loops where **RadixAttention** prefix caching drastically reduces time-to-first-token (TTFT) across shared conversation history:
 
 ```bash {"name":"sglang-serve-local","tag":"vllm","excludeFromRunAll":"true","interactive":"false"}
 mkdir -p ~/.cache/huggingface
-podman run --rm -it --device nvidia.com/gpu=all \
+podman run --rm --device nvidia.com/gpu=all \
   --ipc=host \
   -p 30000:30000 \
   -v "$HOME/.cache/huggingface":/root/.cache/huggingface \
   docker.io/lmsysorg/sglang:latest \
   python3 -m sglang.launch_server \
-    --model-path Qwen/Qwen2.5-7B-Instruct \
-    --host 0.0.0.0 --port 30000
+    --model-path Qwen/Qwen3-8B \
+    --host 0.0.0.0 --port 30000 \
+    --mem-fraction-static 0.80 \
+    --context-length 32768 \
+    --tool-call-parser qwen25 \
+    --reasoning-parser qwen3
 ```
 
 ## NVIDIA NIM Microservices
 
-NVIDIA NIM containers (`nvcr.io/nim/...`) package optimized inference engines with standardized OpenAI-compatible APIs. Authenticate once with `podman login nvcr.io` and export your `NGC_API_KEY` (because NIM images require NGC authentication, they are excluded from unauthenticated CI manifest checks):
+NVIDIA NIM containers (`nvcr.io/nim/...`) package tuned inference engines behind standardized OpenAI-compatible APIs. Authenticate once with `podman login nvcr.io` and export your `NGC_API_KEY` (because NIM images require NGC authentication, they are excluded from unauthenticated CI manifest checks). Browse current NIM images — including the Nemotron-3 family — at [build.nvidia.com](https://build.nvidia.com/):
 
 ```bash {"name":"nim-serve-example","tag":"vllm","excludeFromRunAll":"true","interactive":"false"}
 : "${NGC_API_KEY:?Set NGC_API_KEY from https://build.nvidia.com/}"
 mkdir -p ~/.cache/nim
-podman run --rm -it --device nvidia.com/gpu=all \
+podman run --rm --device nvidia.com/gpu=all \
   --ipc=host \
   -e NGC_API_KEY \
   -p 8000:8000 \
   -v "$HOME/.cache/nim":/opt/nim/.cache \
-  nvcr.io/nim/meta/llama-3.1-8b-instruct:latest
+  nvcr.io/nim/nvidia/llama-3.1-nemotron-nano-8b-v1:latest
 ```
 
 ## Further Reading

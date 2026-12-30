@@ -5,11 +5,11 @@ version := `tr -d '[:space:]' < VERSION`
 default:
     @just --list
 
-# Install and enable the signed NVIDIA DGX sysext on Dakota
+# Install and enable the signed NVIDIA DGX and OpenShell sysexts on Dakota
 install:
     #!/usr/bin/env bash
     set -euo pipefail
-    sudo install -d /etc/verity.d /etc/sysupdate.nvidia-dgx.d /etc/systemd
+    sudo install -d /etc/verity.d /etc/sysupdate.nvidia-dgx.d /etc/sysupdate.openshell.d /etc/systemd
 
     # Install dm-verity certificate
     sudo install -m 0644 keys/nvidia-dgx-sysext-verity.crt /etc/verity.d/nvidia-dgx-sysext-verity.crt
@@ -28,12 +28,15 @@ install:
       echo "Added OpenPGP key ${FPR} to ${KEYRING}."
     fi
 
-    # Install systemd-sysupdate component and transfer definitions
+    # Install systemd-sysupdate component and transfer definitions (nvidia-dgx + openshell)
     sudo install -m 0644 sysupdate.nvidia-dgx.component /etc/sysupdate.nvidia-dgx.component
     sudo install -m 0644 sysupdate.nvidia-dgx.d/50-nvidia-dgx.transfer /etc/sysupdate.nvidia-dgx.d/50-nvidia-dgx.transfer
+    sudo install -m 0644 sysupdate.openshell.component /etc/sysupdate.openshell.component
+    sudo install -m 0644 sysupdate.openshell.d/50-openshell.transfer /etc/sysupdate.openshell.d/50-openshell.transfer
 
-    # Download, verify, enable systemd-sysext, and merge
+    # Download, verify, enable systemd-sysext, and merge both sysexts
     sudo /usr/lib/systemd/systemd-sysupdate --component=nvidia-dgx update
+    sudo /usr/lib/systemd/systemd-sysupdate --component=openshell update
     sudo systemctl enable --now systemd-sysext.service
     sudo systemd-sysext --image-policy=root=signed refresh
 
@@ -63,21 +66,24 @@ install:
     EOF
     sudo systemctl daemon-reload
 
-    # Integrate CUDA env, llmman (brew-preinstall), and command menu live without relogin
+    # Integrate CUDA env, llmman/runme (brew-preinstall), OpenShell gateway, and command menu live
     ./scripts/session-integrate.sh install
 
     echo ""
-    echo "NVIDIA DGX sysext installed and active (CUDA, cuDNN, NCCL, CDI, DCGM, persistenced, TuneD, llmman)."
+    echo "NVIDIA DGX + OpenShell sysexts installed and active."
+    echo "Stack: CUDA, cuDNN, NCCL, CDI, DCGM, persistenced, TuneD, llmman, runme, OpenShell."
     echo "Offline docs are available now from 'NVidia Documentation' in the command menu."
-    echo "No logout/relogin needed: new terminals pick up CUDA and llmman automatically."
+    echo "No logout/relogin needed: new terminals pick up CUDA, llmman, and OpenShell automatically."
     echo "For an already-open terminal, run: source /etc/profile.d/cuda.sh"
     echo "Optional: enable automatic signed updates with:"
     echo "  sudo systemctl enable --now systemd-sysupdate-update.timer"
 
-# Remove the NVIDIA DGX sysext from Dakota
+# Remove the NVIDIA DGX and OpenShell sysexts from Dakota
 uninstall:
     #!/usr/bin/env bash
     set -euo pipefail
+    # Stop and disable OpenShell user service BEFORE unmerging so the unit is still visible
+    ./scripts/session-integrate.sh uninstall --openshell-only
     sudo rm -f /etc/systemd/system/systemd-sysext.service.d/50-nvidia-dgx.conf
     sudo rmdir /etc/systemd/system/systemd-sysext.service.d 2>/dev/null || true
     sudo systemctl disable --now \
@@ -87,8 +93,11 @@ uninstall:
     sudo systemd-sysext unmerge
     sudo rm -rf \
       /var/lib/extensions/nvidia-dgx.raw.v \
+      /var/lib/extensions/openshell.raw.v \
       /etc/sysupdate.nvidia-dgx.component \
       /etc/sysupdate.nvidia-dgx.d \
+      /etc/sysupdate.openshell.component \
+      /etc/sysupdate.openshell.d \
       /etc/verity.d/nvidia-dgx-sysext-verity.crt
     sudo systemd-sysext refresh
     sudo systemctl daemon-reload
@@ -97,7 +106,46 @@ uninstall:
     sudo ldconfig
     # Reconcile menu, brew-preinstall (after unmerge so nvidia-dgx.Brewfile is gone), and live env
     ./scripts/session-integrate.sh uninstall
-    echo "NVIDIA DGX sysext removed (power-profiles-daemon restored; user data and /etc edits preserved)."
+    echo "NVIDIA DGX + OpenShell sysexts removed (power-profiles-daemon restored; user data and /etc edits preserved)."
+
+# Install and enable only the standalone OpenShell companion sysext
+install-openshell:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    sudo install -d /etc/verity.d /etc/sysupdate.openshell.d /etc/systemd
+    sudo install -m 0644 keys/nvidia-dgx-sysext-verity.crt /etc/verity.d/nvidia-dgx-sysext-verity.crt
+    if [ -f /etc/systemd/import-pubring.gpg ] && [ ! -f /etc/systemd/import-pubring.pgp ]; then
+      KEYRING=/etc/systemd/import-pubring.gpg
+    else
+      KEYRING=/etc/systemd/import-pubring.pgp
+    fi
+    FPR="$(gpg --show-keys --with-colons keys/nvidia-dgx-sysext-gpg.pgp | awk -F: '/^fpr:/{print $10; exit}')"
+    if [ -s "$KEYRING" ] && gpg --show-keys --with-colons "$KEYRING" 2>/dev/null | grep -qxF "fpr:::::::::${FPR}:"; then
+      echo "OpenPGP key ${FPR} already present in ${KEYRING}."
+    else
+      sudo tee -a "$KEYRING" < keys/nvidia-dgx-sysext-gpg.pgp >/dev/null
+      echo "Added OpenPGP key ${FPR} to ${KEYRING}."
+    fi
+    sudo install -m 0644 sysupdate.openshell.component /etc/sysupdate.openshell.component
+    sudo install -m 0644 sysupdate.openshell.d/50-openshell.transfer /etc/sysupdate.openshell.d/50-openshell.transfer
+    sudo /usr/lib/systemd/systemd-sysupdate --component=openshell update
+    sudo systemctl enable --now systemd-sysext.service
+    sudo systemd-sysext --image-policy=root=signed refresh
+    ./scripts/session-integrate.sh install --openshell-only
+    echo "OpenShell sysext installed and active. Verify with: openshell status"
+
+# Remove only the standalone OpenShell companion sysext (leaves nvidia-dgx intact)
+uninstall-openshell:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ./scripts/session-integrate.sh uninstall --openshell-only
+    sudo systemd-sysext unmerge
+    sudo rm -rf \
+      /var/lib/extensions/openshell.raw.v \
+      /etc/sysupdate.openshell.component \
+      /etc/sysupdate.openshell.d
+    sudo systemd-sysext --image-policy=root=signed refresh
+    echo "OpenShell sysext removed (user data in ~/.config/openshell and ~/.local/state/openshell preserved)."
 
 # Build the self-contained single-file offline HTML docs into dist/docs/index.html
 docs:
@@ -125,8 +173,8 @@ menu-uninstall:
 
 # Static shell & Python validation (safe on localhost)
 lint:
-    bash -n scripts/*.sh files/nvidia-dgx/nvidia-dgx-status
-    if command -v shellcheck >/dev/null 2>&1; then shellcheck scripts/*.sh files/nvidia-dgx/nvidia-dgx-status; fi
+    bash -n scripts/*.sh files/nvidia-dgx/nvidia-dgx-status files/openshell/openshell-gateway-register
+    if command -v shellcheck >/dev/null 2>&1; then shellcheck scripts/*.sh files/nvidia-dgx/nvidia-dgx-status files/openshell/openshell-gateway-register; fi
     python3 -m py_compile scripts/build-docs.py scripts/update-sources.py
     python3 scripts/build-docs.py --docs-dir docs --check
     python3 scripts/update-sources.py --check-pins

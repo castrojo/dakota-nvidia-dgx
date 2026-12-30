@@ -137,13 +137,13 @@ jobs:
             systemd-repart \
             zstd
 
-      - name: Build sysext/nvidia-dgx.bst in BuildStream
+      - name: Build sysext/nvidia-dgx.bst and sysext/openshell.bst in BuildStream
         run: |
           cache_dir="$HOME/.cache/buildstream"
           if [ -d /mnt ] && [ -w /mnt ]; then
             cache_dir="/mnt/bst-cache"
           fi
-          mkdir -p "$cache_dir" "$PWD/build/stage"
+          mkdir -p "$cache_dir" "$PWD/build/stage-nvidia-dgx" "$PWD/build/stage-openshell"
           podman run --rm --privileged \
             --pids-limit=-1 \
             --device /dev/fuse \
@@ -153,20 +153,26 @@ jobs:
             -w /src \
             "$BST2_IMAGE" \
             bash -euo pipefail -c '
-              bst --config /src/buildstream-ci.conf --no-interactive build sysext/nvidia-dgx.bst
+              bst --config /src/buildstream-ci.conf --no-interactive build sysext/nvidia-dgx.bst sysext/openshell.bst
               bst --config /src/buildstream-ci.conf --no-interactive artifact checkout \
-                --no-integrate --deps none --directory /src/build/stage sysext/nvidia-dgx.bst
+                --no-integrate --deps none --directory /src/build/stage-nvidia-dgx sysext/nvidia-dgx.bst
+              bst --config /src/buildstream-ci.conf --no-interactive artifact checkout \
+                --no-integrate --deps none --directory /src/build/stage-openshell sysext/openshell.bst
             '
 
       - name: Verify ABI against ghcr.io/projectbluefin/dakota:testing
         run: |
           podman run --rm \
             -v "$PWD:/work/repo:ro" \
-            -v "$PWD/build/stage:/work/stage:ro" \
+            -v "$PWD/build/stage-nvidia-dgx:/work/stage-nvidia-dgx:ro" \
+            -v "$PWD/build/stage-openshell:/work/stage-openshell:ro" \
             ghcr.io/projectbluefin/dakota:testing \
-            /work/repo/scripts/verify-dakota-abi.sh /work/stage
+            bash -euo pipefail -c '
+              /work/repo/scripts/verify-dakota-abi.sh /work/stage-nvidia-dgx
+              /work/repo/scripts/verify-dakota-abi.sh /work/stage-openshell
+            '
 
-      - name: Pack and dm-verity sign sysext DDI
+      - name: Pack and dm-verity sign sysext DDIs
         env:
           DGX_SYSEXT_VERSION: ${{ steps.ver.outputs.version }}
           VERITY_SIGNING_KEY_PEM: ${{ secrets.VERITY_SIGNING_KEY }}
@@ -180,16 +186,19 @@ jobs:
           chmod 600 "$tmp_key"
           printf '%s\n' "$VERITY_SIGNING_KEY_PEM" > "$tmp_key"
 
-          STAGE_DIR="$PWD/build/stage" \
-          OUT_DIR="$PWD/dist" \
-          TARGET_ARCH=x86-64 \
-          VERITY_SIGNING_KEY="$tmp_key" \
-          VERITY_SIGNING_CERT="$PWD/keys/nvidia-dgx-sysext-verity.crt" \
-            ./scripts/pack-sysext.sh
+          for name in nvidia-dgx openshell; do
+            IMAGE_NAME="$name" \
+            STAGE_DIR="$PWD/build/stage-${name}" \
+            OUT_DIR="$PWD/dist" \
+            TARGET_ARCH=x86-64 \
+            VERITY_SIGNING_KEY="$tmp_key" \
+            VERITY_SIGNING_CERT="$PWD/keys/nvidia-dgx-sysext-verity.crt" \
+              ./scripts/pack-sysext.sh
 
-          ./scripts/verify-sysext.sh \
-            "dist/nvidia-dgx-${{ steps.ver.outputs.version_no_v }}-x86-64.raw" \
-            "$PWD/keys/nvidia-dgx-sysext-verity.crt"
+            ./scripts/verify-sysext.sh \
+              "dist/${name}-${{ steps.ver.outputs.version_no_v }}-x86-64.raw" \
+              "$PWD/keys/nvidia-dgx-sysext-verity.crt"
+          done
 
       - name: Upload artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -198,6 +207,8 @@ jobs:
           path: |
             dist/nvidia-dgx-*.raw.zst
             dist/nvidia-dgx-*.rootfs.tar.zst
+            dist/openshell-*.raw.zst
+            dist/openshell-*.rootfs.tar.zst
           if-no-files-found: error
 
   release:
@@ -244,6 +255,8 @@ jobs:
           ver="${{ steps.ver.outputs.version_no_v }}"
           cp "dist-all/nvidia-dgx-${ver}-x86-64.raw.zst" release-assets/
           cp "dist-all/nvidia-dgx-${ver}-x86-64.raw.zst" release-assets/nvidia-dgx-x86-64.raw.zst
+          cp "dist-all/openshell-${ver}-x86-64.raw.zst" release-assets/
+          cp "dist-all/openshell-${ver}-x86-64.raw.zst" release-assets/openshell-x86-64.raw.zst
 
       - name: Generate SHA256SUMS and GPG signature
         env:
@@ -254,7 +267,7 @@ jobs:
             exit 1
           fi
           cd release-assets
-          LC_ALL=C sha256sum nvidia-dgx-*.raw.zst | sort -k2 > SHA256SUMS
+          LC_ALL=C sha256sum nvidia-dgx-*.raw.zst openshell-*.raw.zst | sort -k2 > SHA256SUMS
           GNUPGHOME="$(mktemp -d)"
           export GNUPGHOME
           chmod 700 "$GNUPGHOME"
@@ -266,7 +279,7 @@ jobs:
       - name: Cosign keyless sign release files
         run: |
           cd release-assets
-          for f in nvidia-dgx-*.raw.zst SHA256SUMS; do
+          for f in nvidia-dgx-*.raw.zst openshell-*.raw.zst SHA256SUMS; do
             cosign sign-blob --yes --bundle "${f}.sigstore.json" "$f"
           done
 
@@ -275,6 +288,7 @@ jobs:
         with:
           subject-path: |
             release-assets/nvidia-dgx-*.raw.zst
+            release-assets/openshell-*.raw.zst
             release-assets/SHA256SUMS
 
       - name: Stage public keys and sysupdate configs
@@ -284,6 +298,8 @@ jobs:
           cp keys/nvidia-dgx-sysext-gpg.pgp release-assets/
           cp sysupdate.nvidia-dgx.component release-assets/
           cp sysupdate.nvidia-dgx.d/50-nvidia-dgx.transfer release-assets/
+          cp sysupdate.openshell.component release-assets/
+          cp sysupdate.openshell.d/50-openshell.transfer release-assets/
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0

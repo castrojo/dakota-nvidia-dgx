@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Idempotently register the local OpenShell gateway with the openshell CLI
+# after openshell-gateway.service starts listening on 127.0.0.1:17670.
+set -uo pipefail
+
+cfg_dir="${XDG_CONFIG_HOME:-$HOME/.config}/openshell"
+if [ -d "$cfg_dir/gateways/openshell" ]; then
+  exit 0
+fi
+
+# Wait up to 15 seconds for the local gateway listener to accept TCP connections.
+ready=0
+for _ in $(seq 1 30); do
+  if (exec 3<>/dev/tcp/127.0.0.1/17670) 2>/dev/null; then
+    exec 3>&- 3<&-
+    ready=1
+    break
+  fi
+  sleep 0.5
+done
+
+if [ "$ready" -eq 1 ] && [ -x /usr/bin/openshell ]; then
+  /usr/bin/openshell gateway add --local https://127.0.0.1:17670 --name openshell || true
+fi
+
+exit 0

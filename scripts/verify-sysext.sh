@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-RAW_IMAGE="${1:?Usage: verify-sysext.sh <path/to/nvidia-dgx-*.raw> [verity.crt]}"
+RAW_IMAGE="${1:?Usage: verify-sysext.sh <path/to/sysext-*.raw> [verity.crt]}"
 VERITY_CERT="${2:-}"
 
 if [ ! -f "$RAW_IMAGE" ]; then
@@ -65,59 +65,100 @@ do
   fi
 done
 
-for required in \
-  '^/usr/bin/nvcc$' \
-  '^/usr/bin/nvidia-ctk$' \
-  '^/usr/bin/nvidia-container-runtime$' \
-  '^/usr/bin/dcgmi$' \
-  '^/usr/bin/nv-hostengine$' \
-  '^/usr/bin/nvtop$' \
-  '^/usr/bin/lshw$' \
-  '^/usr/bin/nvidia-mig-parted$' \
-  '^/usr/bin/nvidia-dgx-status$' \
-  '^/usr/bin/tuned$' \
-  '^/usr/lib/x86_64-linux-gnu/libcudart\.so\.13$' \
-  '^/usr/lib/x86_64-linux-gnu/libcublas\.so\.13$' \
-  '^/usr/lib/x86_64-linux-gnu/libcudnn\.so\.9$' \
-  '^/usr/lib/x86_64-linux-gnu/libnccl\.so\.2$' \
-  '^/usr/lib/x86_64-linux-gnu/libdcgm\.so\.4$' \
-  '^/usr/lib/x86_64-linux-gnu/libnvidia-container\.so\.1$' \
-  '^/usr/lib/systemd/system/nvidia-dcgm\.service$' \
-  '^/usr/lib/systemd/system/tuned\.service$' \
-  '^/usr/lib/systemd/system-preset/80-nvidia-dgx\.preset$' \
-  '^/usr/lib/tmpfiles\.d/nvidia-dgx\.conf$' \
-  '^/usr/lib/udev/rules\.d/71-nvidia-ctk\.rules$' \
-  '^/usr/lib/environment\.d/60-cuda\.conf$' \
-  '^/usr/share/nvidia-dgx/etc/profile\.d/cuda\.sh$' \
-  '^/usr/share/nvidia-dgx/quadlets/dcgm-exporter\.container$' \
-  '^/usr/share/ublue-os/homebrew/preinstall\.d/nvidia-dgx\.Brewfile$' \
-  '^/usr/share/doc/nvidia-dgx/index\.html$' \
-  '^/usr/share/doc/nvidia-dgx/runbooks/01-overview\.md$' \
-  '^/usr/share/doc/nvidia-dgx/runbooks/workloads/00-workload-catalog\.md$' \
-  '^/usr/lib/extension-release\.d/extension-release\.nvidia-dgx$'
-do
+# Auto-detect sysext profile from extension-release.<id>
+EXT_REL=""
+SYSEXT_NAME=""
+for candidate in "$TMP_DIR/root/usr/lib/extension-release.d"/extension-release.*; do
+  [ -f "$candidate" ] || continue
+  EXT_REL="$candidate"
+  SYSEXT_NAME="${candidate##*extension-release.}"
+  break
+done
+
+if [ -z "$EXT_REL" ]; then
+  echo "ERROR: Missing /usr/lib/extension-release.d/extension-release.* in $RAW_IMAGE" >&2
+  exit 1
+fi
+
+case "$SYSEXT_NAME" in
+  nvidia-dgx)
+    REQUIRED_PATHS=(
+      '^/usr/bin/nvcc$'
+      '^/usr/bin/nvidia-ctk$'
+      '^/usr/bin/nvidia-container-runtime$'
+      '^/usr/bin/dcgmi$'
+      '^/usr/bin/nv-hostengine$'
+      '^/usr/bin/nvtop$'
+      '^/usr/bin/lshw$'
+      '^/usr/bin/nvidia-mig-parted$'
+      '^/usr/bin/nvidia-dgx-status$'
+      '^/usr/bin/tuned$'
+      '^/usr/lib/x86_64-linux-gnu/libcudart\.so\.13$'
+      '^/usr/lib/x86_64-linux-gnu/libcublas\.so\.13$'
+      '^/usr/lib/x86_64-linux-gnu/libcudnn\.so\.9$'
+      '^/usr/lib/x86_64-linux-gnu/libnccl\.so\.2$'
+      '^/usr/lib/x86_64-linux-gnu/libdcgm\.so\.4$'
+      '^/usr/lib/x86_64-linux-gnu/libnvidia-container\.so\.1$'
+      '^/usr/lib/systemd/system/nvidia-dcgm\.service$'
+      '^/usr/lib/systemd/system/tuned\.service$'
+      '^/usr/lib/systemd/system-preset/80-nvidia-dgx\.preset$'
+      '^/usr/lib/tmpfiles\.d/nvidia-dgx\.conf$'
+      '^/usr/lib/udev/rules\.d/71-nvidia-ctk\.rules$'
+      '^/usr/lib/environment\.d/60-cuda\.conf$'
+      '^/usr/share/nvidia-dgx/etc/profile\.d/cuda\.sh$'
+      '^/usr/share/nvidia-dgx/quadlets/dcgm-exporter\.container$'
+      '^/usr/share/ublue-os/homebrew/preinstall\.d/nvidia-dgx\.Brewfile$'
+      '^/usr/share/doc/nvidia-dgx/index\.html$'
+      '^/usr/share/doc/nvidia-dgx/runbooks/01-overview\.md$'
+      '^/usr/share/doc/nvidia-dgx/runbooks/05-openshell-sandboxes\.md$'
+      '^/usr/share/doc/nvidia-dgx/runbooks/workloads/00-workload-catalog\.md$'
+      '^/usr/share/doc/nvidia-dgx/runbooks/workloads/10-autonomous-agents-rag\.md$'
+      '^/usr/lib/extension-release\.d/extension-release\.nvidia-dgx$'
+    )
+    ;;
+  openshell)
+    REQUIRED_PATHS=(
+      '^/usr/bin/openshell$'
+      '^/usr/bin/openshell-gateway$'
+      '^/usr/bin/openshell-prover$'
+      '^/usr/libexec/openshell/openshell-driver-podman$'
+      '^/usr/libexec/openshell/openshell-gateway-register$'
+      '^/usr/lib/systemd/user/openshell-gateway\.service$'
+      '^/usr/lib/systemd/user-preset/80-openshell\.preset$'
+      '^/usr/share/openshell-gateway/gateway\.toml\.default$'
+      '^/usr/share/licenses/openshell/LICENSE$'
+      '^/usr/share/licenses/openshell/THIRD-PARTY-NOTICES$'
+      '^/usr/lib/extension-release\.d/extension-release\.openshell$'
+    )
+    ;;
+  *)
+    echo "ERROR: Unknown sysext profile '$SYSEXT_NAME' in $RAW_IMAGE" >&2
+    exit 1
+    ;;
+esac
+
+for required in "${REQUIRED_PATHS[@]}"; do
   if ! grep -qE "$required" <<< "$LIST_OUT"; then
     echo "ERROR: Missing expected path matching '$required' in $RAW_IMAGE" >&2
     exit 1
   fi
 done
 
-EXT_REL="$TMP_DIR/root/usr/lib/extension-release.d/extension-release.nvidia-dgx"
 for forbidden_key in '^IMAGE_ID=' '^IMAGE_VERSION='; do
   if grep -qE "$forbidden_key" "$EXT_REL"; then
-    echo "ERROR: extension-release.nvidia-dgx must not contain '$forbidden_key' (matches host os-release)" >&2
+    echo "ERROR: extension-release.${SYSEXT_NAME} must not contain '$forbidden_key' (matches host os-release)" >&2
     exit 1
   fi
 done
 for key in \
   '^SYSEXT_SCOPE=system$' \
   '^EXTENSION_RELOAD_MANAGER=1$' \
-  '^SYSEXT_ID=nvidia-dgx$' \
+  "^SYSEXT_ID=${SYSEXT_NAME}$" \
   '^SYSEXT_VERSION_ID=' \
   '^ARCHITECTURE='
 do
   if ! grep -qE "$key" "$EXT_REL"; then
-    echo "ERROR: extension-release.nvidia-dgx missing '$key'" >&2
+    echo "ERROR: extension-release.${SYSEXT_NAME} missing '$key'" >&2
     exit 1
   fi
 done
@@ -167,4 +208,4 @@ open(sys.argv[3], "wb").write(obj["rootHash"].encode("ascii"))
   fi
 fi
 
-echo "All nvidia-dgx sysext layout and verity checks passed."
+echo "All ${SYSEXT_NAME} sysext layout and verity checks passed."

@@ -1,26 +1,61 @@
 ---
-title: PyTorch, Fine-Tuning & NeMo
+title: PyTorch, Unsloth, GRPO & NeMo
 section: Hero Workloads
-description: Single-GPU deep learning training, BF16/FP16 GEMM benchmarking, LoRA/QLoRA fine-tuning, JupyterLab, and NVIDIA NeMo in rootless Podman.
+description: "Single-GPU fine-tuning and RLVR/GRPO post-training with Unsloth Studio, PyTorch BF16/FP16 benchmarking, JupyterLab, and enterprise NVIDIA NeMo in rootless Podman."
 order: 13
 runme:
   version: v3
 skipPrompts: true
 ---
 
-# PyTorch, Fine-Tuning & NeMo
+# PyTorch, Unsloth, GRPO & NeMo
 
-NVIDIA's NGC PyTorch and NeMo containers bundle CUDA, cuDNN, cuBLAS, FlashAttention, and Transformer Engine tuned for modern NVIDIA GPUs.
+For single-GPU workstation fine-tuning, **Unsloth** and **Unsloth Studio** are the fastest default choice (lower VRAM usage via custom Triton kernels plus an integrated web UI for LoRA, QLoRA, VLM, and GRPO/RLVR post-training). **NVIDIA's NGC PyTorch** container anchors general deep learning, and **NeMo** serves enterprise multi-node and TensorRT-LLM export pipelines.
 
-## Verify Container Manifests (CI)
+## Verify Container Manifests & Quadlet Syntax (CI)
 
 ```bash {"name":"pytorch-ci-manifests","tag":"ci,pytorch","interactive":"false"}
 for img in \
   nvcr.io/nvidia/pytorch:26.12-py3 \
+  docker.io/unsloth/unsloth:latest \
   nvcr.io/nvidia/nemo:26.12; do
   skopeo inspect --raw "docker://${img}" >/dev/null
   echo "OK: ${img}"
 done
+```
+
+Validate the Unsloth Studio Podman Quadlet unit:
+
+```bash {"name":"unsloth-quadlet-dryrun","tag":"ci,pytorch","interactive":"false"}
+if [ ! -x /usr/libexec/podman/quadlet ]; then
+  echo "quadlet binary not present; skipping dryrun"
+  exit 0
+fi
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+cat > "$tmp/unsloth-studio.container" <<'EOF'
+[Unit]
+Description=Unsloth Studio Fine-Tuning & GRPO Web UI
+After=network-online.target
+
+[Container]
+Image=docker.io/unsloth/unsloth:latest
+AddDevice=nvidia.com/gpu=all
+PodmanArgs=--ipc=host --ulimit memlock=-1 --ulimit stack=67108864
+PublishPort=127.0.0.1:8000:8000
+PublishPort=127.0.0.1:8888:8888
+Volume=%h/unsloth-workspace:/workspace
+Volume=%h/.cache/huggingface:/workspace/.cache/huggingface
+Volume=unsloth-studio:/opt/unsloth-studio
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+EOF
+XDG_CONFIG_HOME="$tmp" QUADLET_UNIT_DIRS="$tmp" /usr/libexec/podman/quadlet --user --dryrun >/dev/null
+echo "Unsloth Studio Quadlet dry-run OK"
 ```
 
 ## Single-GPU Smoke Test (CUDA, cuDNN & BF16 GEMM)
@@ -45,10 +80,65 @@ print(f"{dtype} 2048x2048 matmul OK in {dt:.2f} ms (shape={tuple(c.shape)})")
 EOF
 ```
 
-## Interactive JupyterLab Session
+## Unsloth Studio (Primary Single-GPU Fine-Tuning UI)
+
+The official `docker.io/unsloth/unsloth:latest` image bundles PyTorch, `bitsandbytes`, `peft`, `trl`, custom Triton kernels, JupyterLab (`8888`), and **Unsloth Studio** (`8000`). Install it as a persistent rootless Podman Quadlet:
+
+```bash {"name":"unsloth-install-quadlet","tag":"pytorch","excludeFromRunAll":"true","interactive":"false"}
+mkdir -p "$HOME/unsloth-workspace" "$HOME/.cache/huggingface" "$HOME/.config/containers/systemd"
+cat > "$HOME/.config/containers/systemd/unsloth-studio.container" <<'EOF'
+[Unit]
+Description=Unsloth Studio Fine-Tuning & GRPO Web UI
+After=network-online.target
+
+[Container]
+Image=docker.io/unsloth/unsloth:latest
+AddDevice=nvidia.com/gpu=all
+PodmanArgs=--ipc=host --ulimit memlock=-1 --ulimit stack=67108864
+PublishPort=127.0.0.1:8000:8000
+PublishPort=127.0.0.1:8888:8888
+Volume=%h/unsloth-workspace:/workspace
+Volume=%h/.cache/huggingface:/workspace/.cache/huggingface
+Volume=unsloth-studio:/opt/unsloth-studio
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+EOF
+systemctl --user daemon-reload
+systemctl --user enable --now unsloth-studio.service
+echo "Unsloth Studio: http://127.0.0.1:8000 | JupyterLab: http://127.0.0.1:8888"
+echo "Check first-run generated login password with:"
+echo "  journalctl --user -u unsloth-studio.service -n 50 --no-pager"
+```
+
+## GRPO / RLVR & QLoRA Post-Training
+
+**GRPO (Group Relative Policy Optimization)** with verifiable rewards (RLVR) has largely replaced PPO for single-GPU reasoning post-training because it drops the separate critic/reward model. Unsloth supports both **text LLMs** and **VLMs** in 4-bit QLoRA with long-context RL memory optimizations.
+
+Verify Unsloth and TRL's `GRPOTrainer` inside the container:
+
+```bash {"name":"unsloth-grpo-example","tag":"pytorch","excludeFromRunAll":"true","interactive":"false"}
+mkdir -p "$HOME/.cache/huggingface"
+podman run --rm --device nvidia.com/gpu=all --ipc=host \
+  --ulimit memlock=-1 --ulimit stack=67108864 \
+  -v "$HOME/.cache/huggingface":/workspace/.cache/huggingface \
+  docker.io/unsloth/unsloth:latest \
+  python3 - <<'EOF'
+import torch
+import unsloth
+from trl import GRPOConfig, GRPOTrainer
+print("Unsloth:", unsloth.__version__, "CUDA:", torch.cuda.is_available(), "GPU:", torch.cuda.get_device_name(0))
+print("GRPOTrainer ready:", GRPOTrainer.__name__, "GRPOConfig:", GRPOConfig.__name__)
+EOF
+```
+
+## Interactive NGC PyTorch JupyterLab Session
 
 ```bash {"name":"pytorch-jupyterlab","tag":"pytorch","excludeFromRunAll":"true","interactive":"false"}
-podman run --rm -it --device nvidia.com/gpu=all \
+podman run --rm --device nvidia.com/gpu=all \
   --ipc=host \
   -p 8888:8888 \
   -v "$PWD":/workspace -w /workspace \
@@ -56,29 +146,11 @@ podman run --rm -it --device nvidia.com/gpu=all \
   jupyter lab --ip=0.0.0.0 --port=8888 --no-browser --allow-root
 ```
 
-## Single-GPU LoRA / QLoRA Fine-Tuning Tips
+## NVIDIA NeMo Framework (Enterprise & Export Pipelines)
 
-For single-GPU workstations (16–24 GB VRAM), combine:
-
-- **4-bit QLoRA** (`bitsandbytes` / `peft`) or **Unsloth** kernels to reduce base-weight VRAM.
-- **Gradient checkpointing** and **micro-batch size 1–2** with gradient accumulation.
-- **`bf16=True`** on Ampere/Ada/Hopper/Blackwell GPUs for stable training.
-
-Install lightweight fine-tuning libraries inside a running PyTorch container shell:
-
-```bash {"name":"pytorch-finetune-shell","tag":"pytorch","excludeFromRunAll":"true","interactive":"true"}
-podman run --rm -it --device nvidia.com/gpu=all \
-  --ipc=host \
-  -v "$PWD":/workspace -w /workspace \
-  -v "$HOME/.cache/huggingface":/root/.cache/huggingface \
-  nvcr.io/nvidia/pytorch:26.12-py3 bash
-# Inside container:
-# pip install --no-cache-dir transformers datasets peft trl accelerate bitsandbytes
-```
-
-## NVIDIA NeMo Framework
-
-Use `nvcr.io/nvidia/nemo:26.12` for speech, multimodal, and large-model pretraining/post-training pipelines:
+> **Info**
+>
+> **When to pick NeMo vs. Unsloth:** On a single desktop GPU, **Unsloth** is faster to set up and uses significantly less VRAM for LoRA, QLoRA, VLM, and GRPO workflows. Reach for **NVIDIA NeMo** when targeting multi-node pretraining, large-scale data curation, or production pipelines that export directly to NVIDIA NIM and TensorRT-LLM.
 
 ```bash {"name":"nemo-interactive-shell","tag":"pytorch","excludeFromRunAll":"true","interactive":"true"}
 podman run --rm -it --device nvidia.com/gpu=all \
@@ -89,5 +161,6 @@ podman run --rm -it --device nvidia.com/gpu=all \
 
 ## Further Reading
 
+- [Unsloth Documentation & GRPO Guides](https://docs.unsloth.ai/)
 - [NVIDIA PyTorch Container Release Notes](https://docs.nvidia.com/deeplearning/frameworks/pytorch-release-notes/index.html)
 - [NVIDIA NeMo Framework User Guide](https://docs.nvidia.com/nemo-framework/user-guide/latest/overview.html)

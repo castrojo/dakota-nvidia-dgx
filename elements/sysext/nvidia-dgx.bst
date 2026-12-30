@@ -34,7 +34,7 @@ variables:
   (@): include/sysext-variables.yml
   strip-binaries: ''
   extension: nvidia-dgx
-  extension-version: '2026.12.29'
+  extension-version: '2026.12.30'
   sysext-id-field: '_any'
   (?):
   - sysext_catalog_mode:

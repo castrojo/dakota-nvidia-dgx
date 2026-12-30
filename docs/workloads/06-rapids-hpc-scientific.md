@@ -1,7 +1,7 @@
 ---
 title: RAPIDS, JAX & HPC SDK
 section: Hero Workloads
-description: GPU-accelerated data science with RAPIDS cuDF/cuML, JAX numerical computing, and NVIDIA HPC SDK compilers on Project Bluefin.
+description: "GPU-accelerated data science with RAPIDS cuDF/cuML (including zero-code-change cudf.pandas), JAX numerical computing, and NVIDIA HPC SDK compilers on Project Bluefin."
 order: 16
 runme:
   version: v3
@@ -37,14 +37,25 @@ podman run --rm --device nvidia.com/gpu=all --ipc=host \
   python3 -c "import jax; devs=jax.devices(); print('JAX devices:', devs); assert any(d.platform=='gpu' for d in devs)"
 ```
 
+## Zero-Code-Change `pandas` & `scikit-learn` Acceleration
+
+Run existing `pandas` scripts on your GPU without rewriting a line of code using `python3 -m cudf.pandas` (and `python3 -m cuml.accel` for `scikit-learn` estimators):
+
+```bash {"name":"rapids-cudf-pandas-demo","tag":"rapids","excludeFromRunAll":"true","interactive":"false"}
+podman run --rm --device nvidia.com/gpu=all --ipc=host \
+  --entrypoint python3 \
+  nvcr.io/nvidia/rapidsai/notebooks:26.12-cuda13 \
+  -m cudf.pandas -c "import pandas as pd, numpy as np; df=pd.DataFrame({'k': np.random.randint(0, 100, 1_000_000), 'v': np.random.rand(1_000_000)}); print(df.groupby('k')['v'].mean().head())"
+```
+
 ## Launch RAPIDS JupyterLab Notebooks
 
 The `rapidsai/notebooks` image starts JupyterLab automatically as its entrypoint:
 
 ```bash {"name":"rapids-jupyterlab","tag":"rapids","excludeFromRunAll":"true","interactive":"false"}
-podman run --rm -it --device nvidia.com/gpu=all \
+podman run --rm --device nvidia.com/gpu=all \
   --ipc=host \
-  -p 8888:8888 \
+  -p 127.0.0.1:8888:8888 \
   -v "$PWD":/home/rapids/notebooks/workspace \
   nvcr.io/nvidia/rapidsai/notebooks:26.12-cuda13
 ```

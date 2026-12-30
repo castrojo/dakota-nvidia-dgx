@@ -57,3 +57,41 @@ DGX_SYSEXT_VERSION=v0.0.0 TARGET_ARCH=x86-64 STAGE_DIR="$tmp/stage" OUT_DIR="$tm
   ./scripts/pack-sysext.sh
 
 ./scripts/verify-sysext.sh "$tmp/out/nvidia-dgx-0.0.0-x86-64.raw" "$tmp/test.crt"
+
+# Companion OpenShell sysext packaging smoke test
+mkdir -p \
+  "$tmp/stage-openshell/usr/bin" \
+  "$tmp/stage-openshell/usr/libexec/openshell" \
+  "$tmp/stage-openshell/usr/lib/systemd/user" \
+  "$tmp/stage-openshell/usr/lib/systemd/user-preset" \
+  "$tmp/stage-openshell/usr/lib/extension-release.d" \
+  "$tmp/stage-openshell/usr/share/openshell-gateway" \
+  "$tmp/stage-openshell/usr/share/licenses/openshell"
+
+for f in openshell openshell-gateway openshell-prover; do
+  printf '#!/bin/sh\n' > "$tmp/stage-openshell/usr/bin/$f"
+  chmod 0755 "$tmp/stage-openshell/usr/bin/$f"
+done
+printf '#!/bin/sh\n' > "$tmp/stage-openshell/usr/libexec/openshell/openshell-driver-podman"
+chmod 0755 "$tmp/stage-openshell/usr/libexec/openshell/openshell-driver-podman"
+install -Dm755 files/openshell/openshell-gateway-register \
+  "$tmp/stage-openshell/usr/libexec/openshell/openshell-gateway-register"
+install -Dm644 files/openshell/openshell-gateway.service \
+  "$tmp/stage-openshell/usr/lib/systemd/user/openshell-gateway.service"
+install -Dm644 files/openshell/80-openshell.preset \
+  "$tmp/stage-openshell/usr/lib/systemd/user-preset/80-openshell.preset"
+install -Dm644 files/openshell/gateway.toml.default \
+  "$tmp/stage-openshell/usr/share/openshell-gateway/gateway.toml.default"
+touch "$tmp/stage-openshell/usr/share/licenses/openshell/LICENSE"
+touch "$tmp/stage-openshell/usr/share/licenses/openshell/THIRD-PARTY-NOTICES"
+
+printf 'ID=_any\nARCHITECTURE=x86-64\nSYSEXT_SCOPE=system\nSYSEXT_ID=openshell\nSYSEXT_VERSION_ID=0.0.0\nEXTENSION_RELOAD_MANAGER=1\n' \
+  > "$tmp/stage-openshell/usr/lib/extension-release.d/extension-release.openshell"
+
+IMAGE_NAME=openshell DGX_SYSEXT_VERSION=v0.0.0 TARGET_ARCH=x86-64 \
+  STAGE_DIR="$tmp/stage-openshell" OUT_DIR="$tmp/out" \
+  OUT_RAW="$tmp/out/openshell-0.0.0-x86-64.raw" \
+  VERITY_SIGNING_KEY="$tmp/test.key" VERITY_SIGNING_CERT="$tmp/test.crt" \
+  ./scripts/pack-sysext.sh
+
+./scripts/verify-sysext.sh "$tmp/out/openshell-0.0.0-x86-64.raw" "$tmp/test.crt"

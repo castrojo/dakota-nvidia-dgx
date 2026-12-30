@@ -1,7 +1,7 @@
 ---
 title: Local AI & Coding Agents (llmman)
 section: Hero Workloads
-description: Run local LLMs, OpenAI-compatible APIs, coding agents, and Open WebUI on Project Bluefin using preinstalled llmman and rootless Podman.
+description: "Run local LLMs, coding agents (Claude Code, OpenCode, Codex, Hermes, OpenClaw), OpenAI- and Anthropic-compatible APIs, and Open WebUI on Project Bluefin using preinstalled llmman and rootless Podman."
 order: 11
 runme:
   version: v3
@@ -10,7 +10,7 @@ skipPrompts: true
 
 # Local AI & Coding Agents (`llmman`)
 
-**`llmman`** is Project Bluefin's official local LLM recommendation. The `nvidia-dgx` sysext preinstalls `llmman` automatically via `/usr/share/ublue-os/homebrew/preinstall.d/nvidia-dgx.Brewfile` with no logout required.
+**`llmman`** is preinstalled via `/usr/share/ublue-os/homebrew/preinstall.d/nvidia-dgx.Brewfile`. It exposes OpenAI- and Anthropic-compatible APIs on port **`17434`**.
 
 ## Verify Container Manifests & Brewfile (CI)
 
@@ -49,8 +49,8 @@ After=network-online.target
 
 [Container]
 Image=ghcr.io/open-webui/open-webui:main
-PublishPort=3000:8080
-Environment=OPENAI_API_BASE_URL=http://host.containers.internal:11434/v1
+PublishPort=127.0.0.1:3000:8080
+Environment=OPENAI_API_BASE_URL=http://host.containers.internal:17434/v1
 Environment=WEBUI_AUTH=false
 Volume=open-webui:/app/backend/data
 
@@ -82,38 +82,63 @@ command -v llmman >/dev/null
 llmman --help | head -n 20
 ```
 
-## Manual Install (If Needed)
+## Discover, Pull & Run Local Models
 
-If you want to install `llmman` standalone on another Project Bluefin machine:
-
-```bash {"name":"llmman-brew-install","tag":"llmman","excludeFromRunAll":"true","interactive":"false"}
-brew install llmmanorg/tap/llmman
-```
-
-## Pull, Chat, Serve & Launch Coding Agents
+Use `llmman search` to see which models fit in your workstation's GPU memory (`FIT` column), then pull by short alias or Hugging Face repo (`hf.co/owner/repo`):
 
 ```bash {"name":"llmman-pull-run","tag":"llmman","excludeFromRunAll":"true","interactive":"true"}
-# Pull a compact GGUF model sized for 8-12 GB VRAM
-llmman pull hf://unsloth/Qwen3-8B-GGUF:Q4_K_M
+# Check which Qwen3 models fit in your available VRAM
+llmman search qwen3
+
+# Pull by short alias (or pull directly from Hugging Face via hf.co/unsloth/Qwen3-8B-GGUF)
+llmman pull qwen3.8
 
 # Start an interactive chat session
-llmman run Qwen3-8B
+llmman run qwen3.8
 ```
 
-Serve a local OpenAI-compatible API endpoint for editors and CLI coding agents:
+`llmman run` also supports multimodal generation flags such as `--video --seconds` when using compatible local video models (for example LTX).
+
+## Launch Local Coding Agents (`llmman launch`)
+
+`llmman launch` automatically starts a local inference backend, loads the requested model, and runs your coding agent CLI wired directly to your GPU with no cloud API key required:
+
+```bash {"name":"llmman-launch-agent","tag":"llmman","excludeFromRunAll":"true","interactive":"true"}
+# Launch Claude Code against a local model
+llmman launch claude --model qwen3.8
+
+# Other supported agents:
+# llmman launch opencode --model qwen3.8
+# llmman launch codex --model qwen3.8
+# llmman launch hermes --model qwen3.8
+# llmman launch openclaw --model qwen3.8
+```
+
+> **Tip**
+>
+> For sandboxed agents on rootless Podman, pair `llmman` with **OpenShell** — see [OpenShell Sandboxes](../05-openshell-sandboxes.md) and [Autonomous Agents & Private RAG](10-autonomous-agents-rag.md).
+
+## Serve OpenAI- & Anthropic-Compatible APIs
+
+`llmman serve` listens on `127.0.0.1:17434` by default and exposes OpenAI- and Anthropic-compatible APIs with automatic GPU detection, lazy loading, and idle unloading:
 
 ```bash {"name":"llmman-serve-api","tag":"llmman","excludeFromRunAll":"true","interactive":"false"}
-llmman serve --host 127.0.0.1 --port 11434
+llmman serve --host 127.0.0.1 --port 17434
 ```
 
-### Connecting Coding Agents
-
-Point any OpenAI-compatible coding agent CLI or editor extension at the local `llmman` endpoint (no cloud API key required):
+Point any OpenAI-compatible coding agent CLI or editor extension at the local `llmman` endpoint:
 
 ```bash {"name":"llmman-coding-agent-env","tag":"llmman","excludeFromRunAll":"true","interactive":"false"}
-export OPENAI_BASE_URL="http://127.0.0.1:11434/v1"
+export OPENAI_BASE_URL="http://127.0.0.1:17434/v1"
 export OPENAI_API_KEY="local"
 curl -sS "${OPENAI_BASE_URL}/models"
+```
+
+## Inspect Loaded Models & Token Usage
+
+```bash {"name":"llmman-ps-usage","tag":"llmman","excludeFromRunAll":"true","interactive":"false"}
+llmman ps
+llmman usage
 ```
 
 ## Deploy Open WebUI as a Podman Quadlet
@@ -127,8 +152,8 @@ After=network-online.target
 
 [Container]
 Image=ghcr.io/open-webui/open-webui:main
-PublishPort=3000:8080
-Environment=OPENAI_API_BASE_URL=http://host.containers.internal:11434/v1
+PublishPort=127.0.0.1:3000:8080
+Environment=OPENAI_API_BASE_URL=http://host.containers.internal:17434/v1
 Environment=WEBUI_AUTH=false
 Volume=open-webui:/app/backend/data
 
@@ -148,3 +173,4 @@ echo "Open WebUI available at http://127.0.0.1:3000"
 - [llmman Project Repository](https://github.com/llmmanorg/llmman)
 - [Open WebUI Documentation](https://docs.openwebui.com/)
 - [NVIDIA DGX Playbooks](https://github.com/NVIDIA/dgx-spark-playbooks)
+- [Autonomous Agents & Private RAG](10-autonomous-agents-rag.md)

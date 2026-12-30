@@ -76,6 +76,13 @@ if command -v systemd-dissect >/dev/null 2>&1; then
 fi
 
 zstd -19 -T0 -f -k "$OUT_RAW"
+raw_zst_bytes="$(stat -c%s "${OUT_RAW}.zst")"
+if [ "$raw_zst_bytes" -ge 2147483648 ]; then
+  echo "ERROR: ${OUT_RAW}.zst (${raw_zst_bytes} bytes) meets/exceeds GitHub Releases 2 GiB single-asset limit" >&2
+  exit 1
+elif [ "$raw_zst_bytes" -gt 2044723200 ]; then
+  echo "WARNING: ${OUT_RAW}.zst (${raw_zst_bytes} bytes) is above 1950 MiB (approaching 2 GiB limit)" >&2
+fi
 tar --sort=name --mtime="@0" --owner=0 --group=0 --numeric-owner \
   -C "$STAGE_DIR" -cf - . | zstd -19 -T0 -f -o "$OUT_ROOTFS"
 
