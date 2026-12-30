@@ -97,6 +97,7 @@ echo ""
 echo "=== Services ==="
 if command -v systemctl >/dev/null 2>&1; then
   for unit in \
+    systemd-sysupdate-update.timer \
     nvidia-cdi-refresh.path \
     nvidia-dcgm.service \
     nvidia-persistenced.service \

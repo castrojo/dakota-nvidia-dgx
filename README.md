@@ -64,7 +64,7 @@ curl -fsSL "$RELEASE_URL/sysupdate.openshell.component" | sudo tee /etc/sysupdat
 curl -fsSL "$RELEASE_URL/50-openshell.transfer" | sudo tee /etc/sysupdate.openshell.d/50-openshell.transfer >/dev/null
 sudo /usr/lib/systemd/systemd-sysupdate --component=nvidia-dgx update
 sudo /usr/lib/systemd/systemd-sysupdate --component=openshell update
-sudo systemctl enable --now systemd-sysext.service
+sudo systemctl enable --now systemd-sysext.service systemd-sysupdate-update.timer
 sudo systemd-sysext --image-policy=root=signed refresh
 sudo systemd-sysusers
 sudo systemd-tmpfiles --create /usr/lib/tmpfiles.d/nvidia-dgx.conf
@@ -92,8 +92,9 @@ systemctl --user start brew-preinstall.service 2>/dev/null || true
 
 ## Updates & Rollback
 
+`just install` and `just install-openshell` enable `systemd-sysupdate-update.timer` automatically (and `just uninstall` disables it if no other `sysupdate` components remain).
+
 ```bash
-sudo systemctl enable --now systemd-sysupdate-update.timer
 updatectl list
 sudo updatectl update component:nvidia-dgx
 sudo updatectl update component:openshell

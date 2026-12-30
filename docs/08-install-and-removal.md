@@ -46,7 +46,7 @@ curl -fsSL "$RELEASE_URL/50-openshell.transfer" | sudo tee /etc/sysupdate.opensh
 
 sudo /usr/lib/systemd/systemd-sysupdate --component=nvidia-dgx update
 sudo /usr/lib/systemd/systemd-sysupdate --component=openshell update
-sudo systemctl enable --now systemd-sysext.service
+sudo systemctl enable --now systemd-sysext.service systemd-sysupdate-update.timer
 sudo systemd-sysext --image-policy=root=signed refresh
 sudo systemd-sysusers
 sudo systemd-tmpfiles --create /usr/lib/tmpfiles.d/nvidia-dgx.conf

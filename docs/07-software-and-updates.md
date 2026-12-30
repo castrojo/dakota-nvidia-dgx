@@ -51,8 +51,9 @@ sudo bootc upgrade
 
 ## Signed Sysext Updates & Rollback (`systemd-sysupdate`)
 
+`just install` and `just install-openshell` enable `systemd-sysupdate-update.timer` automatically (disabled on uninstall when no other `sysupdate` components remain).
+
 ```bash {"name":"updates-sysext-update","tag":"updates","excludeFromRunAll":"true","interactive":"false"}
-sudo systemctl enable --now systemd-sysupdate-update.timer
 updatectl list
 sudo updatectl update component:nvidia-dgx
 sudo updatectl update component:openshell

@@ -34,10 +34,10 @@ install:
     sudo install -m 0644 sysupdate.openshell.component /etc/sysupdate.openshell.component
     sudo install -m 0644 sysupdate.openshell.d/50-openshell.transfer /etc/sysupdate.openshell.d/50-openshell.transfer
 
-    # Download, verify, enable systemd-sysext, and merge both sysexts
+    # Download, verify, enable systemd-sysext + automatic update timer, and merge both sysexts
     sudo /usr/lib/systemd/systemd-sysupdate --component=nvidia-dgx update
     sudo /usr/lib/systemd/systemd-sysupdate --component=openshell update
-    sudo systemctl enable --now systemd-sysext.service
+    sudo systemctl enable --now systemd-sysext.service systemd-sysupdate-update.timer
     sudo systemd-sysext --image-policy=root=signed refresh
 
     # Apply safe post-merge host refreshes
@@ -75,8 +75,7 @@ install:
     echo "Offline docs are available now from 'NVidia Documentation' in the command menu."
     echo "No logout/relogin needed: new terminals pick up CUDA, llmman, and OpenShell automatically."
     echo "For an already-open terminal, run: source /etc/profile.d/cuda.sh"
-    echo "Optional: enable automatic signed updates with:"
-    echo "  sudo systemctl enable --now systemd-sysupdate-update.timer"
+    echo "Automatic signed updates enabled via systemd-sysupdate-update.timer."
 
 # Remove the NVIDIA DGX and OpenShell sysexts from Dakota
 uninstall:
@@ -99,6 +98,9 @@ uninstall:
       /etc/sysupdate.openshell.component \
       /etc/sysupdate.openshell.d \
       /etc/verity.d/nvidia-dgx-sysext-verity.crt
+    if ! compgen -G '/etc/sysupdate.*.component' >/dev/null && ! compgen -G '/etc/sysupdate.d/*.transfer' >/dev/null; then
+      sudo systemctl disable --now systemd-sysupdate-update.timer 2>/dev/null || true
+    fi
     sudo systemd-sysext refresh
     sudo systemctl daemon-reload
     sudo systemctl start power-profiles-daemon.service 2>/dev/null || true
@@ -129,7 +131,7 @@ install-openshell:
     sudo install -m 0644 sysupdate.openshell.component /etc/sysupdate.openshell.component
     sudo install -m 0644 sysupdate.openshell.d/50-openshell.transfer /etc/sysupdate.openshell.d/50-openshell.transfer
     sudo /usr/lib/systemd/systemd-sysupdate --component=openshell update
-    sudo systemctl enable --now systemd-sysext.service
+    sudo systemctl enable --now systemd-sysext.service systemd-sysupdate-update.timer
     sudo systemd-sysext --image-policy=root=signed refresh
     ./scripts/session-integrate.sh install --openshell-only
     echo "OpenShell sysext installed and active. Verify with: openshell status"
@@ -144,6 +146,9 @@ uninstall-openshell:
       /var/lib/extensions/openshell.raw.v \
       /etc/sysupdate.openshell.component \
       /etc/sysupdate.openshell.d
+    if ! compgen -G '/etc/sysupdate.*.component' >/dev/null && ! compgen -G '/etc/sysupdate.d/*.transfer' >/dev/null; then
+      sudo systemctl disable --now systemd-sysupdate-update.timer 2>/dev/null || true
+    fi
     sudo systemd-sysext --image-policy=root=signed refresh
     echo "OpenShell sysext removed (user data in ~/.config/openshell and ~/.local/state/openshell preserved)."
 
