@@ -1,9 +1,9 @@
-disable docker.socket
+enable docker.socket
 disable docker.service
 disable containerd.service
-disable nvidia-cdi-refresh.path
-disable nvidia-cdi-refresh.service
-disable nvidia-dcgm.service
-disable nvidia-persistenced.service
-disable tuned.service
-disable tuned-ppd.service
+enable nvidia-cdi-refresh.path
+enable nvidia-cdi-refresh.service
+enable nvidia-dcgm.service
+enable nvidia-persistenced.service
+enable tuned.service
+enable tuned-ppd.service

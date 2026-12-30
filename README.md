@@ -14,7 +14,7 @@ Signed full-fat `systemd-sysext` (EROFS + `dm-verity` DDI) of the **NVIDIA DGX w
 | DCGM | `4.8.0` | `dcgmi`, `nv-hostengine`, `libdcgm.so.4` |
 | Utilities & Tuning | `4.0.0` / `2.29.0` | `nvtop`, `lshw`, `TuneD` (`tuned`, `tuned-adm`, `tuned-ppd`) |
 
-The NVIDIA kernel driver stays on the host (`dakota-nvidia` / `dakota-nvidia-gaming`). All daemons ship **disabled by default** via `80-nvidia-dgx.preset`.
+The NVIDIA kernel driver stays on the host (`dakota-nvidia` / `dakota-nvidia-gaming`). Installing via `just install` turns the complete DGX workstation stack on out of the box (Docker socket, CDI auto-refresh, DCGM, persistenced, and TuneD `dakota-nvidia-workstation` via `tuned-ppd`), and `just uninstall` cleanly restores `power-profiles-daemon`.
 
 ## Quick Install
 
@@ -28,17 +28,11 @@ just install
 - Installs `nvidia-dgx-sysext-verity.crt` into `/etc/verity.d/` and idempotently appends the OpenPGP key to `/etc/systemd/import-pubring.pgp` (or `.gpg` on `sysext-test` hosts).
 - Configures `systemd-sysupdate`, pulls and verifies the signed DDI, enables `systemd-sysext.service`, and merges with `--image-policy=root=signed`.
 - Runs `systemd-sysusers`, `systemd-tmpfiles --create /usr/lib/tmpfiles.d/nvidia-dgx.conf` (seeding `/etc` config templates only if missing), `udevadm`, and `ldconfig`.
+- Adds your user to the `docker` group, swaps `power-profiles-daemon` for `tuned-ppd`, enables and starts `docker.socket`, `nvidia-cdi-refresh.path`, `nvidia-dcgm.service`, `nvidia-persistenced.service`, `tuned.service`, and `tuned-ppd.service`, triggers `nvidia-cdi-refresh.service`, and adds a `systemd-sysext.service.d/50-nvidia-dgx.conf` drop-in so those units auto-start after every reboot.
 
-Enable only the services you want:
+Log out and back in once (or run `newgrp docker`) for non-sudo `docker` and CUDA environment variables.
 
-```bash
-sudo usermod -aG docker "$USER" && sudo systemctl enable --now docker.socket
-sudo systemctl enable --now nvidia-dcgm.service
-sudo systemctl start nvidia-cdi-refresh.service
-sudo systemctl enable --now tuned.service tuned-ppd.service
-```
-
-To remove:
+To remove and restore `power-profiles-daemon`:
 
 ```bash
 just uninstall

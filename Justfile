@@ -37,20 +37,36 @@ install:
     sudo systemctl enable --now systemd-sysext.service
     sudo systemd-sysext --image-policy=root=signed refresh
 
-    # Apply safe post-merge host refreshes (no daemons or timers enabled automatically)
+    # Apply safe post-merge host refreshes
     sudo systemd-sysusers
     sudo systemd-tmpfiles --create /usr/lib/tmpfiles.d/nvidia-dgx.conf
     sudo udevadm control --reload-rules
     sudo udevadm trigger
     sudo ldconfig
 
+    # Turn on the full DGX workstation stack (Docker socket, CDI, DCGM, persistenced, TuneD)
+    sudo usermod -aG docker "$USER"
+    sudo systemctl stop power-profiles-daemon.service 2>/dev/null || true
+    sudo systemctl enable --now \
+      docker.socket \
+      nvidia-cdi-refresh.path \
+      nvidia-dcgm.service \
+      nvidia-persistenced.service \
+      tuned.service \
+      tuned-ppd.service
+    sudo systemctl start nvidia-cdi-refresh.service || true
+
+    # Ensure PID 1 starts enabled DGX units after systemd-sysext merges on every reboot
+    sudo install -d /etc/systemd/system/systemd-sysext.service.d
+    sudo tee /etc/systemd/system/systemd-sysext.service.d/50-nvidia-dgx.conf >/dev/null <<'EOF'
+    [Service]
+    ExecStartPost=-/usr/bin/systemctl --no-block start docker.socket nvidia-cdi-refresh.path nvidia-cdi-refresh.service nvidia-dcgm.service nvidia-persistenced.service tuned.service tuned-ppd.service
+    EOF
+    sudo systemctl daemon-reload
+
     echo ""
-    echo "NVIDIA DGX sysext installed and active. All services ship disabled by default:"
-    echo "  Docker:  sudo usermod -aG docker \"$USER\" && sudo systemctl enable --now docker.socket"
-    echo "  DCGM:    sudo systemctl enable --now nvidia-dcgm.service"
-    echo "  CDI:     sudo systemctl start nvidia-cdi-refresh.service"
-    echo "  TuneD:   sudo systemctl enable --now tuned.service tuned-ppd.service"
-    echo ""
+    echo "NVIDIA DGX sysext installed and active (Docker socket, CDI, DCGM, persistenced, TuneD)."
+    echo "Note: Log out and back in once (or run 'newgrp docker') for non-sudo docker and CUDA env vars."
     echo "Optional: enable automatic signed updates with:"
     echo "  sudo systemctl enable --now systemd-sysupdate-update.timer"
 
@@ -58,6 +74,8 @@ install:
 uninstall:
     #!/usr/bin/env bash
     set -euo pipefail
+    sudo rm -f /etc/systemd/system/systemd-sysext.service.d/50-nvidia-dgx.conf
+    sudo rmdir /etc/systemd/system/systemd-sysext.service.d 2>/dev/null || true
     sudo systemctl disable --now \
       docker.socket docker.service containerd.service \
       nvidia-cdi-refresh.path nvidia-cdi-refresh.service \
@@ -70,9 +88,11 @@ uninstall:
       /etc/sysupdate.nvidia-dgx.d \
       /etc/verity.d/nvidia-dgx-sysext-verity.crt
     sudo systemd-sysext refresh
+    sudo systemctl daemon-reload
+    sudo systemctl start power-profiles-daemon.service 2>/dev/null || true
     sudo udevadm control --reload-rules
     sudo ldconfig
-    echo "NVIDIA DGX sysext removed (user data and /etc edits preserved)."
+    echo "NVIDIA DGX sysext removed (power-profiles-daemon restored; user data and /etc edits preserved)."
 
 # Static shell & Python validation (safe on localhost)
 lint:

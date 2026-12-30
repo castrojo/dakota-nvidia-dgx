@@ -152,6 +152,7 @@ config:
       install -Dm644 dgx-files/20-nvidia-order.conf "$units/$unit.d/20-nvidia-order.conf"
     done
     install -Dm644 dgx-files/20-nvidia-cdi-chardev.conf "$units/nvidia-cdi-refresh.service.d/20-nvidia-cdi-chardev.conf"
+    install -Dm644 dgx-files/10-disable-ppd.conf "$units/power-profiles-daemon.service.d/10-nvidia-dgx.conf"
     install -Dm644 dgx-files/20-tuned-conflicts.conf "$units/tuned.service.d/20-tuned-conflicts.conf"
 
     install -Dm644 dgx-files/80-nvidia-dgx.preset "$lib/systemd/system-preset/80-nvidia-dgx.preset"
