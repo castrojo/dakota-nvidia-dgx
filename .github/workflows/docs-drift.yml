@@ -25,17 +25,7 @@ jobs:
             skopeo
 
       - name: Install pinned Runme CLI
-        run: |
-          RUNME_VERSION="v3.17.8"
-          RUNME_SHA256="0818929210e2c46e17770f8bffde7538e3f8a5ef379b19a2893a242afc8a6d66"
-          tmp="$(mktemp -d)"
-          trap 'rm -rf "$tmp"' EXIT
-          curl -fsSL -o "$tmp/runme.tar.gz" \
-            "https://github.com/runmedev/runme/releases/download/${RUNME_VERSION}/runme_linux_x86_64.tar.gz"
-          echo "${RUNME_SHA256}  ${tmp}/runme.tar.gz" | sha256sum -c -
-          tar -xzf "$tmp/runme.tar.gz" -C "$tmp" runme
-          sudo install -m 0755 "$tmp/runme" /usr/local/bin/runme
-          runme --version
+        run: ./scripts/install-runme.sh
 
       - name: Validate docs and verify NGC/GHCR manifests
         run: ./scripts/test-docs-runme.sh --mode=ci

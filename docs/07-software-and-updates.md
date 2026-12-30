@@ -1,7 +1,7 @@
 ---
 title: Software & Updates
 section: Operations & Reference
-description: Project Bluefin workstation operations: bootc OS upgrades, signed sysext updates and rollback, Homebrew, Flatpak, firmware, networking, and air-gapped workflows.
+description: "Project Bluefin workstation operations: bootc OS upgrades, signed sysext updates and rollback, Homebrew, Flatpak, firmware, networking, and air-gapped workflows."
 order: 31
 runme:
   version: v3

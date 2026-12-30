@@ -113,8 +113,9 @@ config:
     # NVIDIA-only Homebrew preinstall drop-in (llmman)
     install -Dm644 dgx-files/nvidia-dgx.Brewfile "$usr/share/ublue-os/homebrew/preinstall.d/nvidia-dgx.Brewfile"
 
-    # Offline self-contained HTML documentation
-    install -Dm644 /usr/share/doc/nvidia-dgx/index.html "$usr/share/doc/nvidia-dgx/index.html"
+    # Offline self-contained HTML documentation and Runme runbooks
+    mkdir -p "$usr/share/doc"
+    cp -a /usr/share/doc/nvidia-dgx "$usr/share/doc/"
 
     # TuneD (pure Python)
     cp -a /usr/lib/tuned "$usr/lib/"

@@ -62,6 +62,13 @@ elif [ -x /home/linuxbrew/.linuxbrew/bin/llmman ]; then
 else
   echo "llmman: not installed (run: brew install llmmanorg/tap/llmman)"
 fi
+if command -v runme >/dev/null 2>&1; then
+  echo "runme: $(runme --version 2>/dev/null | head -n1)"
+elif [ -x /home/linuxbrew/.linuxbrew/bin/runme ]; then
+  echo "runme: $(/home/linuxbrew/.linuxbrew/bin/runme --version 2>/dev/null | head -n1)"
+else
+  echo "runme: not installed (run: brew install runme)"
+fi
 if [ -f /usr/share/ublue-os/homebrew/preinstall.d/nvidia-dgx.Brewfile ]; then
   echo "nvidia-dgx.Brewfile: present"
 fi

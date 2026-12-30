@@ -86,6 +86,7 @@ sudo tee /etc/systemd/system/systemd-sysext.service.d/50-nvidia-dgx.conf >/dev/n
 ExecStartPost=-/usr/bin/systemctl --no-block start nvidia-cdi-refresh.path nvidia-cdi-refresh.service nvidia-dcgm.service nvidia-persistenced.service tuned.service tuned-ppd.service
 EOF
 sudo systemctl daemon-reload
+systemctl --user start brew-preinstall.service 2>/dev/null || true
 ```
 
 ## Automatic Updates & Rollback

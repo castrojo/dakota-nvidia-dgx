@@ -566,12 +566,12 @@ def check_docs(docs_dir: Path) -> int:
         seen_h: dict[str, int] = {}
         in_fence = False
         for ln in body.splitlines():
-            if FENCE_RE.match(ln):
-                in_fence = True
-                continue
             if in_fence:
                 if ln.startswith("```"):
                     in_fence = False
+                continue
+            if FENCE_RE.match(ln):
+                in_fence = True
                 continue
             hm = HEADING_RE.match(ln)
             if hm:
@@ -594,6 +594,21 @@ def check_docs(docs_dir: Path) -> int:
             r"^\s+version:\s*v3\s*$", fm_text, re.MULTILINE
         ):
             errors.append(f"{rel}: missing required Runme v3 frontmatter (runme:\\n  version: v3)")
+
+        # Reject unquoted ': ' inside YAML scalar values (breaks Runme's YAML parser).
+        for fm_lineno, fm_line in enumerate(fm_text.splitlines(), start=2):
+            if not fm_line.strip() or fm_line.lstrip().startswith("#"):
+                continue
+            if ": " in fm_line:
+                val = fm_line.partition(": ")[2].strip()
+                is_quoted = (
+                    (len(val) >= 2 and val[0] == '"' and val[-1] == '"')
+                    or (len(val) >= 2 and val[0] == "'" and val[-1] == "'")
+                )
+                if ": " in val and not is_quoted:
+                    errors.append(
+                        f"{rel}:{fm_lineno}: unquoted ': ' in YAML frontmatter value (wrap in quotes)"
+                    )
 
         # Forbidden term scan (skip external URLs on each line)
         for lineno, line in enumerate(raw.splitlines(), start=1):

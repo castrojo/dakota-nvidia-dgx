@@ -1,7 +1,7 @@
 ---
 title: Overview
 section: Overview & Platform
-description: The NVIDIA DGX OS 8 workstation stack on Project Bluefin: CUDA, cuDNN, NCCL, Podman CDI, DCGM, TuneD, and Runme-verified workloads.
+description: "The NVIDIA DGX OS 8 workstation stack on Project Bluefin: CUDA, cuDNN, NCCL, Podman CDI, DCGM, TuneD, and Runme-verified workloads."
 order: 1
 runme:
   version: v3
