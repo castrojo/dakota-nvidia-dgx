@@ -1,4 +1,4 @@
 [Component]
-Description=Full-fat NVIDIA DGX workstation stack (CUDA 13.5, cuDNN, NCCL, Docker, NCT, DCGM, nvtop, TuneD) for Project Bluefin Dakota
+Description=NVIDIA DGX workstation stack (CUDA 13.5, cuDNN, NCCL, NCT, DCGM, nvtop, TuneD) for Project Bluefin Dakota
 Documentation=https://github.com/castrojo/dakota-nvidia-dgx
 Enabled=true

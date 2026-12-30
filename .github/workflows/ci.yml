@@ -60,14 +60,13 @@ jobs:
             "$tmp/stage/usr/lib/udev/rules.d" \
             "$tmp/stage/usr/lib/environment.d" \
             "$tmp/stage/usr/lib/extension-release.d"
-          for f in nvcc docker dockerd nvidia-ctk nvidia-container-runtime dcgmi nv-hostengine nvtop lshw tuned; do
+          for f in nvcc nvidia-ctk nvidia-container-runtime dcgmi nv-hostengine nvtop lshw tuned; do
             printf '#!/bin/sh\n' > "$tmp/stage/usr/bin/$f"
             chmod 0755 "$tmp/stage/usr/bin/$f"
           done
           for lib in libcudart.so.13 libcublas.so.13 libcudnn.so.9 libnccl.so.2 libdcgm.so.4 libnvidia-container.so.1; do
             touch "$tmp/stage/usr/lib/x86_64-linux-gnu/$lib"
           done
-          touch "$tmp/stage/usr/lib/systemd/system/docker.socket"
           touch "$tmp/stage/usr/lib/systemd/system/nvidia-dcgm.service"
           touch "$tmp/stage/usr/lib/systemd/system/tuned.service"
           cp files/nvidia-dgx/80-nvidia-dgx.preset "$tmp/stage/usr/lib/systemd/system-preset/80-nvidia-dgx.preset"

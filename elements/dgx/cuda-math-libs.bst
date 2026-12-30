@@ -36,14 +36,6 @@ sources:
   url: https://developer.download.nvidia.com/compute/cuda/redist/libcufile/linux-x86_64/libcufile-linux-x86_64-1.20.1.14-archive.tar.xz
   ref: 1b31050899244be65d4ef013a72948ebf9ac657862333c4b69c2f162f9af9996
   directory: cufile
-- kind: tar
-  url: https://developer.download.nvidia.com/compute/cuda/redist/libnpp/linux-x86_64/libnpp-linux-x86_64-13.3.0.6-archive.tar.xz
-  ref: a9b1418ac1fcabaa8b7baa613b9dc2b788e140d55b3cff5d8ac57d5bbfe8cfb3
-  directory: npp
-- kind: tar
-  url: https://developer.download.nvidia.com/compute/cuda/redist/libnvjpeg/linux-x86_64/libnvjpeg-linux-x86_64-13.3.3.94-archive.tar.xz
-  ref: 88277e2bfbb3ef1e58c841c376d395bae62d33037053a524a7d3a8914a71d6e7
-  directory: nvjpeg
 variables:
   strip-binaries: ''
 config:
@@ -55,7 +47,7 @@ config:
     target="$cuda/targets/x86_64-linux"
     licenses="$usr/share/licenses/nvidia-dgx"
     mkdir -p "$target" '%{install-root}%{libdir}'
-    for component in cublas cufft curand cusolver cusparse cufile npp nvjpeg; do
+    for component in cublas cufft curand cusolver cusparse cufile; do
       lic=$(find "$component" -maxdepth 1 -type f \( -name 'LICENSE*' -o -name 'EULA*' \) | head -n1)
       if [ -n "$lic" ]; then
         install -Dm644 "$lic" "$licenses/$component/$(basename "$lic")"
@@ -78,10 +70,7 @@ config:
         libcufft.so.12 libcufftw.so.12 \
         libcufile.so.0 libcufile_rdma.so.1 \
         libcurand.so.10 \
-        libcusolver.so.12 libcusolverMg.so.12 libcusparse.so.12 \
-        libnppc.so.13 libnppial.so.13 libnppicc.so.13 libnppidei.so.13 libnppif.so.13 \
-        libnppig.so.13 libnppim.so.13 libnppist.so.13 libnppisu.so.13 libnppitc.so.13 libnpps.so.13 \
-        libnvjpeg.so.13; do
+        libcusolver.so.12 libcusolverMg.so.12 libcusparse.so.12; do
       test -e "$target/lib/$lib"
       ln -s "../cuda/lib/$lib" "%{install-root}%{libdir}/$lib"
     done

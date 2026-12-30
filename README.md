@@ -1,20 +1,19 @@
 # dakota-nvidia-dgx
 
-Signed full-fat `systemd-sysext` (EROFS + `dm-verity` DDI) of the **NVIDIA DGX workstation stack** for [Project Bluefin Dakota](https://github.com/projectbluefin/dakota) (`x86-64`).
+Signed `systemd-sysext` (EROFS + `dm-verity` DDI) of the **NVIDIA DGX workstation stack** for [Project Bluefin Dakota](https://github.com/projectbluefin/dakota) (`x86-64`).
 
 ## Contents
 
 | Component | Version | Purpose |
 |---|---|---|
-| CUDA Toolkit + Math Libs | `13.5.1` | `nvcc`, `ptxas`, `nvlink`, `compute-sanitizer`, `cuda-gdb`, `cudart`, `cuBLAS`, `cuFFT`, `cuRAND`, `cuSOLVER`, `cuSPARSE`, `cuFile`, `NPP`, `nvJPEG` |
+| CUDA Toolkit + Math Libs | `13.5.1` | `nvcc`, `ptxas`, `nvlink`, `compute-sanitizer`, `cudart`, `cuBLAS`, `cuFFT`, `cuRAND`, `cuSOLVER`, `cuSPARSE`, `cuFile` |
 | cuDNN | `9.29.0` | Deep neural network primitives (`libcudnn*.so.9`) |
 | NCCL | `2.32.7` | Multi-GPU collective communications (`libnccl.so.2`) |
-| Docker Engine | source-built | `docker`, `dockerd`, `containerd`, `runc`, Compose, Buildx |
 | NVIDIA Container Toolkit | `v1.20.3` | `nvidia-ctk`, `nvidia-container-runtime`, `nvidia-container-cli`, `nvidia-cdi-hook` |
 | DCGM | `4.8.0` | `dcgmi`, `nv-hostengine`, `libdcgm.so.4` |
 | Utilities & Tuning | `4.0.0` / `2.29.0` | `nvtop`, `lshw`, `TuneD` (`tuned`, `tuned-adm`, `tuned-ppd`) |
 
-The NVIDIA kernel driver stays on the host (`dakota-nvidia` / `dakota-nvidia-gaming`). Installing via `just install` turns the complete DGX workstation stack on out of the box (Docker socket, CDI auto-refresh, DCGM, persistenced, and TuneD `dakota-nvidia-workstation` via `tuned-ppd`), and `just uninstall` cleanly restores `power-profiles-daemon`.
+The NVIDIA kernel driver stays on the host (`dakota-nvidia` / `dakota-nvidia-gaming`). Docker, `libnpp`, `libnvjpeg`, and `cuda-gdb` are omitted to keep the signed DDI under GitHub Releases' 2 GiB single-asset limit (Podman + CDI works out of the box on Dakota). Installing via `just install` turns the DGX workstation stack on out of the box (CDI auto-refresh, DCGM, persistenced, and TuneD `dakota-nvidia-workstation` via `tuned-ppd`), and `just uninstall` cleanly restores `power-profiles-daemon`.
 
 ## Quick Install
 
@@ -28,9 +27,9 @@ just install
 - Installs `nvidia-dgx-sysext-verity.crt` into `/etc/verity.d/` and idempotently appends the OpenPGP key to `/etc/systemd/import-pubring.pgp` (or `.gpg` on `sysext-test` hosts).
 - Configures `systemd-sysupdate`, pulls and verifies the signed DDI, enables `systemd-sysext.service`, and merges with `--image-policy=root=signed`.
 - Runs `systemd-sysusers`, `systemd-tmpfiles --create /usr/lib/tmpfiles.d/nvidia-dgx.conf` (seeding `/etc` config templates only if missing), `udevadm`, and `ldconfig`.
-- Adds your user to the `docker` group, swaps `power-profiles-daemon` for `tuned-ppd`, enables and starts `docker.socket`, `nvidia-cdi-refresh.path`, `nvidia-dcgm.service`, `nvidia-persistenced.service`, `tuned.service`, and `tuned-ppd.service`, triggers `nvidia-cdi-refresh.service`, and adds a `systemd-sysext.service.d/50-nvidia-dgx.conf` drop-in so those units auto-start after every reboot.
+- Swaps `power-profiles-daemon` for `tuned-ppd`, enables and starts `nvidia-cdi-refresh.path`, `nvidia-dcgm.service`, `nvidia-persistenced.service`, `tuned.service`, and `tuned-ppd.service`, triggers `nvidia-cdi-refresh.service`, and adds a `systemd-sysext.service.d/50-nvidia-dgx.conf` drop-in so those units auto-start after every reboot.
 
-Log out and back in once (or run `newgrp docker`) for non-sudo `docker` and CUDA environment variables.
+Log out and back in once to pick up CUDA environment variables. Podman CDI works out of the box.
 
 To remove and restore `power-profiles-daemon`:
 

@@ -67,8 +67,6 @@ echo "All /usr/bin ELF binaries resolve cleanly (allowing host driver libcuda.so
 
 echo "=== Smoke-testing --version ==="
 "$STAGE_DIR/usr/bin/nvcc" --version
-"$STAGE_DIR/usr/bin/docker" --version
-"$STAGE_DIR/usr/bin/dockerd" --version
 "$STAGE_DIR/usr/bin/nvidia-ctk" --version
 "$STAGE_DIR/usr/bin/dcgmi" --version || true
 "$STAGE_DIR/usr/bin/nvtop" --version

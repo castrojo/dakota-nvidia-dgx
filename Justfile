@@ -44,11 +44,9 @@ install:
     sudo udevadm trigger
     sudo ldconfig
 
-    # Turn on the full DGX workstation stack (Docker socket, CDI, DCGM, persistenced, TuneD)
-    sudo usermod -aG docker "$USER"
+    # Turn on the DGX workstation stack (CDI, DCGM, persistenced, TuneD)
     sudo systemctl stop power-profiles-daemon.service 2>/dev/null || true
     sudo systemctl enable --now \
-      docker.socket \
       nvidia-cdi-refresh.path \
       nvidia-dcgm.service \
       nvidia-persistenced.service \
@@ -60,13 +58,13 @@ install:
     sudo install -d /etc/systemd/system/systemd-sysext.service.d
     sudo tee /etc/systemd/system/systemd-sysext.service.d/50-nvidia-dgx.conf >/dev/null <<'EOF'
     [Service]
-    ExecStartPost=-/usr/bin/systemctl --no-block start docker.socket nvidia-cdi-refresh.path nvidia-cdi-refresh.service nvidia-dcgm.service nvidia-persistenced.service tuned.service tuned-ppd.service
+    ExecStartPost=-/usr/bin/systemctl --no-block start nvidia-cdi-refresh.path nvidia-cdi-refresh.service nvidia-dcgm.service nvidia-persistenced.service tuned.service tuned-ppd.service
     EOF
     sudo systemctl daemon-reload
 
     echo ""
-    echo "NVIDIA DGX sysext installed and active (Docker socket, CDI, DCGM, persistenced, TuneD)."
-    echo "Note: Log out and back in once (or run 'newgrp docker') for non-sudo docker and CUDA env vars."
+    echo "NVIDIA DGX sysext installed and active (CUDA, cuDNN, NCCL, CDI, DCGM, persistenced, TuneD)."
+    echo "Note: Log out and back in once to pick up CUDA environment variables. Podman CDI works out of the box."
     echo "Optional: enable automatic signed updates with:"
     echo "  sudo systemctl enable --now systemd-sysupdate-update.timer"
 
@@ -77,7 +75,6 @@ uninstall:
     sudo rm -f /etc/systemd/system/systemd-sysext.service.d/50-nvidia-dgx.conf
     sudo rmdir /etc/systemd/system/systemd-sysext.service.d 2>/dev/null || true
     sudo systemctl disable --now \
-      docker.socket docker.service containerd.service \
       nvidia-cdi-refresh.path nvidia-cdi-refresh.service \
       nvidia-dcgm.service nvidia-persistenced.service \
       tuned.service tuned-ppd.service 2>/dev/null || true
@@ -128,14 +125,13 @@ test-repart:
       "$tmp/stage/usr/lib/udev/rules.d" \
       "$tmp/stage/usr/lib/environment.d" \
       "$tmp/stage/usr/lib/extension-release.d"
-    for f in nvcc docker dockerd nvidia-ctk nvidia-container-runtime dcgmi nv-hostengine nvtop lshw tuned; do
+    for f in nvcc nvidia-ctk nvidia-container-runtime dcgmi nv-hostengine nvtop lshw tuned; do
       printf '#!/bin/sh\n' > "$tmp/stage/usr/bin/$f"
       chmod 0755 "$tmp/stage/usr/bin/$f"
     done
     for lib in libcudart.so.13 libcublas.so.13 libcudnn.so.9 libnccl.so.2 libdcgm.so.4 libnvidia-container.so.1; do
       touch "$tmp/stage/usr/lib/x86_64-linux-gnu/$lib"
     done
-    touch "$tmp/stage/usr/lib/systemd/system/docker.socket"
     touch "$tmp/stage/usr/lib/systemd/system/nvidia-dcgm.service"
     touch "$tmp/stage/usr/lib/systemd/system/tuned.service"
     cp files/nvidia-dgx/80-nvidia-dgx.preset "$tmp/stage/usr/lib/systemd/system-preset/80-nvidia-dgx.preset"

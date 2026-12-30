@@ -92,10 +92,6 @@ sources:
   url: https://developer.download.nvidia.com/compute/cuda/redist/cuda_tileiras/linux-x86_64/cuda_tileiras-linux-x86_64-13.5.79-archive.tar.xz
   ref: 77d8f5ce84e8845d3156238856e890e2aad3f3585ee8be96be0a8409c5633c43
   directory: tileiras
-- kind: tar
-  url: https://developer.download.nvidia.com/compute/cuda/redist/cuda_gdb/linux-x86_64/cuda_gdb-linux-x86_64-13.5.76-archive.tar.xz
-  ref: e5b29fa43ae47ff5b13f23b8924fca450d5848257d778517e286e0c7ffb3bd21
-  directory: gdb
 variables:
   strip-binaries: ''
 config:
@@ -109,7 +105,7 @@ config:
     mkdir -p "$target" "$usr/bin" '%{install-root}%{libdir}'
     for component in nvcc crt cudart culibos nvvm cccl cuobjdump nvdisasm nvrtc \
         nvptxcompiler nvfatbin nvjitlink nvml_dev cupti nvtx profiler_api \
-        sanitizer_api nvprune cuxxfilt tileiras gdb; do
+        sanitizer_api nvprune cuxxfilt tileiras; do
       lic=$(find "$component" -maxdepth 1 -type f \( -name 'LICENSE*' -o -name 'EULA*' \) | head -n1)
       if [ -n "$lic" ]; then
         install -Dm644 "$lic" "$licenses/$component/$(basename "$lic")"
@@ -125,7 +121,7 @@ config:
     # Directory symlinks belong solely to cuda-core.bst to avoid overlaps.
     ln -s lib "$target/lib64"
     for sub in include lib lib64; do ln -s "targets/x86_64-linux/$sub" "$cuda/$sub"; done
-    for tool in nvcc cuobjdump nvdisasm ptxas nvlink compute-sanitizer cuda-gdb; do
+    for tool in nvcc cuobjdump nvdisasm ptxas nvlink compute-sanitizer; do
       ln -s "../lib/cuda/bin/$tool" "$usr/bin/$tool"
     done
     # nvcc locates its profile and internal tools relative to argv[0].

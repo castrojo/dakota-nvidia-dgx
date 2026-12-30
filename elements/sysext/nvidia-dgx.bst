@@ -1,15 +1,13 @@
-# Full-fat standalone systemd-sysext for NVIDIA DGX OS workstation workload:
-# CUDA 13.5.1 toolkit + math libs, cuDNN 9.29.0, NCCL 2.32.7, Docker, full
-# NVIDIA Container Toolkit runtime, DCGM 4.8.0, lshw, nvtop 4.0.0, TuneD 2.29.0.
+# Standalone systemd-sysext for NVIDIA DGX OS workstation workload:
+# CUDA 13.5.1 toolkit + core math libs (without NPP/nvJPEG/cuda-gdb),
+# cuDNN 9.29.0, NCCL 2.32.7, full NVIDIA Container Toolkit runtime (for Podman
+# CDI), DCGM 4.8.0, lshw, nvtop 4.0.0, TuneD 2.29.0.
 # Folds all /usr host units, presets, sysusers, tmpfiles, udev, D-Bus, polkit,
 # and environment.d directly into the sysext. All /etc defaults ship under
 # /usr/share/nvidia-dgx/etc/ and are seeded via tmpfiles.d C rules (zero /etc).
 kind: manual
 
 sources:
-- kind: local
-  path: files/docker
-  directory: docker-files
 - kind: local
   path: files/nvidia-dgx
   directory: dgx-files
@@ -24,12 +22,6 @@ build-depends:
 - dgx/cuda-math-libs.bst
 - dgx/cudnn.bst
 - dgx/nccl.bst
-- bluefin/docker/moby.bst
-- bluefin/docker/docker-cli.bst
-- bluefin/docker/containerd.bst
-- bluefin/docker/runc.bst
-- bluefin/docker/compose.bst
-- bluefin/docker/buildx.bst
 - bluefin-nvidia/nvidia-container-toolkit.bst
 - dgx/dcgm.bst
 - dgx/lshw.bst
@@ -63,7 +55,7 @@ config:
     cp -a --reflink=auto /usr/lib/cuda "$usr/lib/"
     cp -a /usr/share/licenses/nvidia-dgx/. "$licenses/"
     cp -a /usr/bin/nvcc /usr/bin/cuobjdump /usr/bin/nvdisasm /usr/bin/ptxas /usr/bin/nvlink \
-      /usr/bin/compute-sanitizer /usr/bin/cuda-gdb /usr/bin/nvcc.profile "$usr/bin/"
+      /usr/bin/compute-sanitizer /usr/bin/nvcc.profile "$usr/bin/"
     cp -a /usr/bin/crt "$usr/bin/"
     for so in \
       libcudart.so libcudart.so.13 \
@@ -72,10 +64,7 @@ config:
       libcufile.so.0 libcufile_rdma.so.1 \
       libcupti.so.13 libcurand.so.10 \
       libcusolver.so.12 libcusolverMg.so.12 libcusparse.so.12 \
-      libnppc.so.13 libnppial.so.13 libnppicc.so.13 libnppidei.so.13 \
-      libnppif.so.13 libnppig.so.13 libnppim.so.13 libnppist.so.13 \
-      libnppisu.so.13 libnppitc.so.13 libnpps.so.13 \
-      libnvfatbin.so.13 libnvJitLink.so.13 libnvjpeg.so.13 libnvrtc.so.13 libnvtx3interop.so.1 \
+      libnvfatbin.so.13 libnvJitLink.so.13 libnvrtc.so.13 libnvtx3interop.so.1 \
       libcudnn.so libcudnn.so.9 \
       libcudnn_adv.so libcudnn_adv.so.9 \
       libcudnn_cnn.so libcudnn_cnn.so.9 \
@@ -89,15 +78,6 @@ config:
       libnccl.so libnccl.so.2
     do
       cp -a "/usr/lib/x86_64-linux-gnu/$so" "%{install-root}%{libdir}/"
-    done
-
-    # Docker (built with -ldflags "-s -w")
-    install -Dm755 -t "$usr/bin" /usr/bin/docker /usr/bin/dockerd /usr/bin/docker-proxy \
-      /usr/bin/containerd /usr/bin/containerd-shim-runc-v2 /usr/bin/ctr /usr/bin/runc
-    install -Dm755 -t "$usr/libexec/docker/cli-plugins" \
-      /usr/libexec/docker/cli-plugins/docker-compose /usr/libexec/docker/cli-plugins/docker-buildx
-    for name in moby docker-cli containerd runc docker-compose docker-buildx; do
-      cp -a "/usr/share/licenses/$name" "$licenses/"
     done
 
     # NVIDIA Container Toolkit runtime and libnvidia-container
@@ -125,11 +105,6 @@ config:
     cp -a /usr/share/licenses/tuned "$licenses/"
 
     # Folded /usr host integration (units, presets, sysusers, tmpfiles, udev, D-Bus, polkit, env)
-    install -Dm644 docker-files/docker.service "$units/docker.service"
-    install -Dm644 docker-files/docker.socket "$units/docker.socket"
-    install -Dm644 docker-files/containerd.service "$units/containerd.service"
-    install -Dm644 docker-files/docker-sysusers.conf "$lib/sysusers.d/docker.conf"
-
     install -Dm644 dgx-files/nvidia-cdi-refresh.service "$units/nvidia-cdi-refresh.service"
     install -Dm644 dgx-files/nvidia-cdi-refresh.path "$units/nvidia-cdi-refresh.path"
     install -Dm644 dgx-files/nvidia-dcgm.service "$units/nvidia-dcgm.service"
@@ -140,13 +115,9 @@ config:
     install -Dm644 dgx-files/com.redhat.tuned.conf "$usr/share/dbus-1/system.d/com.redhat.tuned.conf"
     install -Dm644 dgx-files/com.redhat.tuned.policy "$usr/share/polkit-1/actions/com.redhat.tuned.policy"
 
-    for unit in docker.service docker.socket containerd.service \
-        nvidia-cdi-refresh.service nvidia-cdi-refresh.path \
+    for unit in nvidia-cdi-refresh.service nvidia-cdi-refresh.path \
         nvidia-dcgm.service nvidia-persistenced.service tuned.service tuned-ppd.service; do
       install -Dm644 dgx-files/10-nvidia-dgx.conf "$units/$unit.d/10-nvidia-dgx.conf"
-    done
-    for unit in docker.service containerd.service; do
-      install -Dm644 dgx-files/20-nvidia-dgx-limits.conf "$units/$unit.d/20-nvidia-dgx-limits.conf"
     done
     for unit in nvidia-cdi-refresh.service nvidia-dcgm.service; do
       install -Dm644 dgx-files/20-nvidia-order.conf "$units/$unit.d/20-nvidia-order.conf"
@@ -164,7 +135,6 @@ config:
 
     # /etc config templates (seeded via tmpfiles.d C rules, zero /etc inside sysext)
     install -Dm644 dgx-files/99-nv-limits.conf "$etc_tpl/security/limits.d/99-nv-limits.conf"
-    install -Dm644 dgx-files/docker-daemon.json "$etc_tpl/docker/daemon.json"
     install -Dm644 dgx-files/nvidia-container-runtime-config.toml "$etc_tpl/nvidia-container-runtime/config.toml"
     install -Dm644 dgx-files/cufile.json "$etc_tpl/cufile.json"
     install -Dm644 dgx-files/active_profile "$etc_tpl/tuned/active_profile"

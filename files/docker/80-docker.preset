@@ -1,3 +1,0 @@
-disable docker.socket
-disable docker.service
-disable containerd.service

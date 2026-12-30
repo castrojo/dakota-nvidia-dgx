@@ -67,8 +67,6 @@ done
 
 for required in \
   '^/usr/bin/nvcc$' \
-  '^/usr/bin/docker$' \
-  '^/usr/bin/dockerd$' \
   '^/usr/bin/nvidia-ctk$' \
   '^/usr/bin/nvidia-container-runtime$' \
   '^/usr/bin/dcgmi$' \
@@ -82,7 +80,6 @@ for required in \
   '^/usr/lib/x86_64-linux-gnu/libnccl\.so\.2$' \
   '^/usr/lib/x86_64-linux-gnu/libdcgm\.so\.4$' \
   '^/usr/lib/x86_64-linux-gnu/libnvidia-container\.so\.1$' \
-  '^/usr/lib/systemd/system/docker\.socket$' \
   '^/usr/lib/systemd/system/nvidia-dcgm\.service$' \
   '^/usr/lib/systemd/system/tuned\.service$' \
   '^/usr/lib/systemd/system-preset/80-nvidia-dgx\.preset$' \
