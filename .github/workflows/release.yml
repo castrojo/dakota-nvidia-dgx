@@ -1,0 +1,294 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      track_sources:
+        description: "Sync Dakota junctions before building"
+        type: boolean
+        default: true
+      force_release:
+        description: "Build and release even if tracked sources did not change"
+        type: boolean
+        default: false
+      version:
+        description: "Release version tag override (only used when track_sources is false)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  BST2_IMAGE: registry.gitlab.com/freedesktop-sdk/infrastructure/freedesktop-sdk-docker-images/bst2@sha256:ca6001c4fb10ddab1a6d48d50f781e09bcf9525321338ab2935962dd4f5196cc
+
+jobs:
+  track:
+    if: github.event_name == 'workflow_dispatch' && inputs.track_sources != false
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    outputs:
+      should_release: ${{ steps.result.outputs.should_release }}
+      version: ${{ steps.result.outputs.version }}
+      version_no_v: ${{ steps.result.outputs.version_no_v }}
+      has_patch: ${{ steps.result.outputs.has_patch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Sync upstream Dakota junctions
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/update-sources.py --follow-dakota
+
+      - name: Prepare tracked-sources patch
+        id: result
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain -- elements/ patches/)" ] && [ "${{ inputs.force_release }}" != "true" ]; then
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            echo "has_patch=false" >> "$GITHUB_OUTPUT"
+            echo "No upstream changes — skipping build and release." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          tag="$(python3 scripts/update-sources.py --bump-version)"
+          python3 scripts/update-sources.py --check-pins
+          git add -A elements/ patches/ VERSION
+          git diff --cached --binary > tracked-sources.patch
+          test -s tracked-sources.patch
+
+          echo "should_release=true" >> "$GITHUB_OUTPUT"
+          echo "version=${tag}" >> "$GITHUB_OUTPUT"
+          echo "version_no_v=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "has_patch=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload tracked-sources patch
+        if: steps.result.outputs.has_patch == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tracked-sources
+          path: tracked-sources.patch
+          if-no-files-found: error
+
+  build:
+    needs: [track]
+    if: always() && !cancelled() && (needs.track.result == 'skipped' || (needs.track.result == 'success' && needs.track.outputs.should_release == 'true'))
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download tracked-sources patch
+        if: needs.track.outputs.has_patch == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tracked-sources
+          path: .
+
+      - name: Apply tracked-sources patch
+        if: needs.track.outputs.has_patch == 'true'
+        run: |
+          git apply tracked-sources.patch
+          rm -f tracked-sources.patch
+
+      - name: Reclaim runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Determine version
+        id: ver
+        run: |
+          if [ -n "${{ needs.track.outputs.version }}" ]; then
+            version="${{ needs.track.outputs.version }}"
+          elif [ -n "${{ inputs.version }}" ]; then
+            version="${{ inputs.version }}"
+          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            version="${{ github.ref_name }}"
+          else
+            version="$(tr -d '[:space:]' < VERSION)"
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "version_no_v=${version#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cryptsetup-bin \
+            erofs-utils \
+            fdisk \
+            gnupg \
+            openssl \
+            podman \
+            python3 \
+            systemd \
+            systemd-container \
+            systemd-repart \
+            zstd
+
+      - name: Build sysext/nvidia-dgx.bst in BuildStream
+        run: |
+          cache_dir="$HOME/.cache/buildstream"
+          if [ -d /mnt ] && [ -w /mnt ]; then
+            cache_dir="/mnt/bst-cache"
+          fi
+          mkdir -p "$cache_dir" "$PWD/build/stage"
+          podman run --rm --privileged \
+            --pids-limit=-1 \
+            --device /dev/fuse \
+            --network=host \
+            -v "$PWD:/src" \
+            -v "$cache_dir:/root/.cache/buildstream" \
+            -w /src \
+            "$BST2_IMAGE" \
+            bash -euo pipefail -c '
+              bst --config /src/buildstream-ci.conf --no-interactive build sysext/nvidia-dgx.bst
+              bst --config /src/buildstream-ci.conf --no-interactive artifact checkout \
+                --no-integrate --deps none --directory /src/build/stage sysext/nvidia-dgx.bst
+            '
+
+      - name: Verify ABI against ghcr.io/projectbluefin/dakota:testing
+        run: |
+          podman run --rm \
+            -v "$PWD:/work/repo:ro" \
+            -v "$PWD/build/stage:/work/stage:ro" \
+            ghcr.io/projectbluefin/dakota:testing \
+            /work/repo/scripts/verify-dakota-abi.sh /work/stage
+
+      - name: Pack and dm-verity sign sysext DDI
+        env:
+          DGX_SYSEXT_VERSION: ${{ steps.ver.outputs.version }}
+          VERITY_SIGNING_KEY_PEM: ${{ secrets.VERITY_SIGNING_KEY }}
+        run: |
+          if [ -z "$VERITY_SIGNING_KEY_PEM" ]; then
+            echo "ERROR: secrets.VERITY_SIGNING_KEY is not set" >&2
+            exit 1
+          fi
+          tmp_key="$(mktemp)"
+          trap 'rm -f "$tmp_key"' EXIT
+          chmod 600 "$tmp_key"
+          printf '%s\n' "$VERITY_SIGNING_KEY_PEM" > "$tmp_key"
+
+          STAGE_DIR="$PWD/build/stage" \
+          OUT_DIR="$PWD/dist" \
+          TARGET_ARCH=x86-64 \
+          VERITY_SIGNING_KEY="$tmp_key" \
+          VERITY_SIGNING_CERT="$PWD/keys/nvidia-dgx-sysext-verity.crt" \
+            ./scripts/pack-sysext.sh
+
+          ./scripts/verify-sysext.sh \
+            "dist/nvidia-dgx-${{ steps.ver.outputs.version_no_v }}-x86-64.raw" \
+            "$PWD/keys/nvidia-dgx-sysext-verity.crt"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-x86-64
+          path: |
+            dist/nvidia-dgx-*.raw.zst
+            dist/nvidia-dgx-*.rootfs.tar.zst
+          if-no-files-found: error
+
+  release:
+    needs: [track, build]
+    if: needs.build.result == 'success'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Determine release tag
+        id: ver
+        run: |
+          if [ -n "${{ needs.track.outputs.version }}" ]; then
+            version="${{ needs.track.outputs.version }}"
+          elif [ -n "${{ inputs.version }}" ]; then
+            version="${{ inputs.version }}"
+          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            version="${{ github.ref_name }}"
+          else
+            version="$(tr -d '[:space:]' < VERSION)"
+          fi
+          echo "tag=${version}" >> "$GITHUB_OUTPUT"
+          echo "version_no_v=${version#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-x86-64
+          path: dist-all
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Prepare release assets
+        run: |
+          mkdir -p release-assets
+          ver="${{ steps.ver.outputs.version_no_v }}"
+          cp "dist-all/nvidia-dgx-${ver}-x86-64.raw.zst" release-assets/
+          cp "dist-all/nvidia-dgx-${ver}-x86-64.raw.zst" release-assets/nvidia-dgx-x86-64.raw.zst
+
+      - name: Generate SHA256SUMS and GPG signature
+        env:
+          GPG_SIGNING_KEY_ASC: ${{ secrets.GPG_SIGNING_KEY }}
+        run: |
+          if [ -z "$GPG_SIGNING_KEY_ASC" ]; then
+            echo "ERROR: secrets.GPG_SIGNING_KEY is not set" >&2
+            exit 1
+          fi
+          cd release-assets
+          LC_ALL=C sha256sum nvidia-dgx-*.raw.zst | sort -k2 > SHA256SUMS
+          GNUPGHOME="$(mktemp -d)"
+          export GNUPGHOME
+          chmod 700 "$GNUPGHOME"
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$GPG_SIGNING_KEY_ASC" | gpg --batch --import
+          gpg --batch --yes --detach-sign --output SHA256SUMS.gpg SHA256SUMS
+          gpgv --keyring "$PWD/../keys/nvidia-dgx-sysext-gpg.pgp" SHA256SUMS.gpg SHA256SUMS
+
+      - name: Cosign keyless sign release files
+        run: |
+          cd release-assets
+          for f in nvidia-dgx-*.raw.zst SHA256SUMS; do
+            cosign sign-blob --yes --bundle "${f}.sigstore.json" "$f"
+          done
+
+      - name: Generate SLSA provenance for release files
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release-assets/nvidia-dgx-*.raw.zst
+            release-assets/SHA256SUMS
+
+      - name: Stage public keys and sysupdate configs
+        run: |
+          cp keys/nvidia-dgx-sysext-verity.crt release-assets/
+          cp keys/nvidia-dgx-sysext-gpg.pub release-assets/
+          cp keys/nvidia-dgx-sysext-gpg.pgp release-assets/
+          cp sysupdate.nvidia-dgx.component release-assets/
+          cp sysupdate.nvidia-dgx.d/50-nvidia-dgx.transfer release-assets/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: "NVIDIA DGX Dakota Sysext ${{ steps.ver.outputs.tag }}"
+          generate_release_notes: true
+          files: release-assets/*

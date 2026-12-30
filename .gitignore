@@ -1,0 +1,11 @@
+build/
+dist/
+.bst/
+*.key
+*.pem
+*.p12
+*.asc
+*.secret
+tmp/
+__pycache__/
+*.pyc

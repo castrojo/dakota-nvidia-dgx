@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Run INSIDE a Project Bluefin Dakota container to verify ABI compatibility,
+# zero unexpected /usr file collisions, shared library loading, and smoke tests.
+set -euo pipefail
+
+STAGE_DIR="${1:?Usage: verify-dakota-abi.sh <stage-dir>}"
+if [ ! -d "$STAGE_DIR/usr" ]; then
+  echo "ERROR: $STAGE_DIR/usr does not exist" >&2
+  exit 1
+fi
+
+ARCH="$(uname -m)"
+GNU_ARCH="${ARCH}-linux-gnu"
+export LD_LIBRARY_PATH="$STAGE_DIR/usr/lib/${GNU_ARCH}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+echo "=== Host OS ==="
+cat /usr/lib/os-release
+
+echo "=== Checking for forbidden paths ==="
+for forbidden in "$STAGE_DIR/etc" "$STAGE_DIR/usr/sbin" "$STAGE_DIR/usr/lib/os-release" "$STAGE_DIR/usr/share/glib-2.0/schemas"; do
+  if [ -e "$forbidden" ]; then
+    echo "ERROR: Forbidden path in stage: $forbidden" >&2
+    exit 1
+  fi
+done
+
+echo "=== Checking for /usr file collisions against Dakota ==="
+collisions=0
+while IFS= read -r -d '' file; do
+  rel="${file#"$STAGE_DIR"}"
+  if [ -e "$rel" ] || [ -L "$rel" ]; then
+    case "$rel" in
+      /usr/bin/nvidia-ctk|/usr/bin/nvidia-cdi-hook|/usr/lib/systemd/system/nvidia-cdi-refresh.service)
+        echo "ALLOWED OVERLAY (dakota-nvidia): $rel"
+        continue
+        ;;
+    esac
+    echo "COLLISION: $rel already exists in Dakota!" >&2
+    collisions=$((collisions + 1))
+  fi
+done < <(find "$STAGE_DIR/usr" \( -type f -o -type l \) -print0)
+if [ "$collisions" -gt 0 ]; then
+  echo "ERROR: Found $collisions unexpected file collisions with Dakota /usr" >&2
+  exit 1
+fi
+echo "Zero unexpected /usr file collisions."
+
+echo "=== Checking ldd for ELF binaries in /usr/bin ==="
+missing=0
+while IFS= read -r -d '' obj; do
+  if [ "$(od -An -tx1 -N4 "$obj" 2>/dev/null | tr -d ' \n')" = "7f454c46" ]; then
+    if out="$(ldd "$obj" 2>&1)"; then
+      unresolved="$(grep 'not found' <<< "$out" | grep -vE '^\s*(libcuda\.so\.1|libnvidia-ml\.so\.1)\s=>' || true)"
+      if [ -n "$unresolved" ]; then
+        echo "MISSING LIB in $obj:" >&2
+        echo "$unresolved" >&2
+        missing=$((missing + 1))
+      fi
+    fi
+  fi
+done < <(find "$STAGE_DIR/usr/bin" -maxdepth 1 -type f -print0 2>/dev/null)
+if [ "$missing" -gt 0 ]; then
+  echo "ERROR: $missing binaries have unresolved shared libraries on Dakota" >&2
+  exit 1
+fi
+echo "All /usr/bin ELF binaries resolve cleanly (allowing host driver libcuda.so.1/libnvidia-ml.so.1)."
+
+echo "=== Smoke-testing --version ==="
+"$STAGE_DIR/usr/bin/nvcc" --version
+"$STAGE_DIR/usr/bin/docker" --version
+"$STAGE_DIR/usr/bin/dockerd" --version
+"$STAGE_DIR/usr/bin/nvidia-ctk" --version
+"$STAGE_DIR/usr/bin/dcgmi" --version || true
+"$STAGE_DIR/usr/bin/nvtop" --version
+"$STAGE_DIR/usr/bin/lshw" -version || true
+PYTHONPATH="$STAGE_DIR/usr/lib/tuned/lib${PYTHONPATH:+:$PYTHONPATH}" "$STAGE_DIR/usr/bin/tuned" --version
+
+echo "=== Checking host integration files ==="
+test -f "$STAGE_DIR/usr/lib/systemd/system/docker.socket"
+test -f "$STAGE_DIR/usr/lib/systemd/system/nvidia-dcgm.service"
+test -f "$STAGE_DIR/usr/lib/systemd/system/tuned.service"
+test -f "$STAGE_DIR/usr/lib/systemd/system-preset/80-nvidia-dgx.preset"
+test -f "$STAGE_DIR/usr/lib/tmpfiles.d/nvidia-dgx.conf"
+test -f "$STAGE_DIR/usr/lib/udev/rules.d/71-nvidia-ctk.rules"
+test -f "$STAGE_DIR/usr/lib/environment.d/60-cuda.conf"
+echo "Dakota ABI verification passed."
