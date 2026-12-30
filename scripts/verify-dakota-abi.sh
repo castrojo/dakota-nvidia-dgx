@@ -73,7 +73,7 @@ echo "=== Smoke-testing --version ==="
 "$STAGE_DIR/usr/bin/dcgmi" --version || true
 "$STAGE_DIR/usr/bin/nvtop" --version
 "$STAGE_DIR/usr/bin/lshw" -version || true
-PYTHONPATH="$STAGE_DIR/usr/lib/tuned/lib${PYTHONPATH:+:$PYTHONPATH}" "$STAGE_DIR/usr/bin/tuned" --version
+PYTHONPATH="$STAGE_DIR/usr/lib/tuned/lib${PYTHONPATH:+:$PYTHONPATH}" python3 "$STAGE_DIR/usr/lib/tuned/lib/tuned-entry.py" --version
 
 echo "=== Checking host integration files ==="
 test -f "$STAGE_DIR/usr/lib/systemd/system/docker.socket"
