@@ -29,7 +29,7 @@ Isaac Sim and BioNeMo images are multi-gigabyte downloads. Run this lightweight 
 
 ```bash {"name":"domain-sdks-gpu-smoke","tag":"gpu-smoke,domain-sdks","interactive":"false"}
 podman run --rm --device nvidia.com/gpu=all \
-  nvcr.io/nvidia/cuda:13.5.1-base-ubuntu24.04 \
+  nvcr.io/nvidia/cuda:13.5.1-base-ubuntu26.04 \
   nvidia-smi --query-gpu=name,memory.total,compute_cap,driver_version --format=csv,noheader
 ```
 

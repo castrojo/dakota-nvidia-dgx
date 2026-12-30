@@ -81,7 +81,7 @@ To keep the signed DDI fast to download, verifiable under `dm-verity`, and under
 | Component | Why It Lives Outside the Sysext | Recommended Path on Project Bluefin |
 | --- | --- | --- |
 | **Container Engine** | Project Bluefin standardizes on daemonless, rootless containers | Use rootless **Podman + CDI** and **Podman Quadlets** |
-| **`libnpp`, `libnvjpeg`, `cuda-gdb`** | Heavy SDK extras that push the DDI past 2 GiB | Use `nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu24.04` with Podman + CDI |
+| **`libnpp`, `libnvjpeg`, `cuda-gdb`** | Heavy SDK extras that push the DDI past 2 GiB | Use `nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu26.04` with Podman + CDI |
 | **Nsight Systems / Compute, TensorRT, DLFW** | Multi-gigabyte developer and framework bundles | Pull official containers from `nvcr.io` |
 | **GDRCopy** | Requires out-of-tree `gdrdrv` kernel module | Not required for standard workstation CUDA/Podman workflows |
 | **DOCA-OFED, NVSM, IPMI/Redfish, `/raid`, `cachefilesd`, `kdump`** | Rack-mount DGX server appliance stack | Project Bluefin focuses on developer workstations and preserves measured boot |

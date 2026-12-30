@@ -10,13 +10,13 @@ skipPrompts: true
 
 # CUDA Kernels, Debugging & Nsight
 
-The sysext ships CUDA 13.5.1 (`nvcc`, `compute-sanitizer`, cuDNN, cuBLAS, NCCL) on the host. For `cuda-gdb`, `libnpp`, `libnvjpeg`, or Nsight tools, launch the official `nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu24.04` container with rootless **Podman + CDI**.
+The sysext ships CUDA 13.5.1 (`nvcc`, `compute-sanitizer`, cuDNN, cuBLAS, NCCL) on the host. For `cuda-gdb`, `libnpp`, `libnvjpeg`, or Nsight tools, launch the official `nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu26.04` container with rootless **Podman + CDI**.
 
 ## Verify Container Manifest (CI)
 
 ```bash {"name":"cuda-devel-ci-manifest","tag":"ci,cuda","interactive":"false"}
-skopeo inspect --raw docker://nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu24.04 >/dev/null
-echo "OK: nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu24.04"
+skopeo inspect --raw docker://nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu26.04 >/dev/null
+echo "OK: nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu26.04"
 ```
 
 ## Verify Host CUDA Toolchain
@@ -75,7 +75,7 @@ podman run --rm -it \
   --device nvidia.com/gpu=all \
   --cap-add=SYS_PTRACE \
   -v "$PWD":/workspace -w /workspace \
-  nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu24.04 bash
+  nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu26.04 bash
 # Inside container:
 # nvcc -G -g my_kernel.cu -o my_kernel
 # cuda-gdb ./my_kernel
@@ -91,7 +91,7 @@ podman run --rm \
   --device nvidia.com/gpu=all \
   --cap-add=PERFMON \
   -v "$PWD":/workspace -w /workspace \
-  nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu24.04 \
+  nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu26.04 \
   bash -c "command -v nsys >/dev/null && nsys profile -o report ./my_app || echo 'Install nsight-systems in container'"
 ```
 

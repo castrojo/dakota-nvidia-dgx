@@ -22,7 +22,7 @@ Every major pillar of NVIDIA's workstation and DGX software portfolio has its ow
 | [TensorRT & Triton Inference](04-tensorrt-triton-inference.md) | Engine Optimization & Serving | `nvcr.io/nvidia/tensorrt:26.12-py3`, `nvcr.io/nvidia/tensorrt-llm/release:1.3.0`, `nvcr.io/nvidia/tritonserver:26.12-py3` | 8–48+ GB | `tensorrt` |
 | [Generative Media & Multimodal](05-generative-media-multimodal.md) | Image, Audio & Vision AI | Diffusers/FLUX, ComfyUI, Whisper, Live VLM (`nvcr.io/nvidia/pytorch:26.12-py3`) | 8–24+ GB | `multimodal` |
 | [RAPIDS, JAX & HPC SDK](06-rapids-hpc-scientific.md) | Data Science & Scientific Compute | `nvcr.io/nvidia/rapidsai/notebooks:26.12-cuda13`, `nvcr.io/nvidia/jax:26.12-py3`, `nvcr.io/nvidia/nvhpc:26.11-devel-cuda_multi-ubuntu24.04` | 8–48+ GB | `rapids` |
-| [CUDA Kernels, Debugging & Nsight](07-cuda-kernels-nsight.md) | Core CUDA Platform & Profiling | Host `nvcc` 13.5.1, `nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu24.04`, `cuda-gdb`, `compute-sanitizer`, `nsys`/`ncu` | Any CUDA GPU | `cuda` |
+| [CUDA Kernels, Debugging & Nsight](07-cuda-kernels-nsight.md) | Core CUDA Platform & Profiling | Host `nvcc` 13.5.1, `nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu26.04`, `cuda-gdb`, `compute-sanitizer`, `nsys`/`ncu` | Any CUDA GPU | `cuda` |
 | [Physical AI, Robotics & BioNeMo](08-physical-ai-domain-sdks.md) | Domain Simulation & Science | `nvcr.io/nvidia/isaac-sim:5.1.0`, GR00T, `nvcr.io/nvidia/clara/bionemo-framework:2.7` | 16–96+ GB | `domain-sdks` |
 | [DCGM, Observability & MIG](09-dcgm-observability-mig.md) | Telemetry, Health & Partitioning | `nvidia-dgx-status`, `dcgmi`, `dcgm-exporter.container`, `nvtop`, `nvidia-mig-parted` | Any CUDA GPU | `dcgm` |
 

@@ -44,15 +44,15 @@ Pass GPUs to containers with `--device nvidia.com/gpu=<selector>`:
 
 ```bash {"name":"podman-gpu-smoke","tag":"gpu-smoke,podman","interactive":"false"}
 podman run --rm --device nvidia.com/gpu=all \
-  nvcr.io/nvidia/cuda:13.5.1-base-ubuntu24.04 nvidia-smi --list-gpus
+  nvcr.io/nvidia/cuda:13.5.1-base-ubuntu26.04 nvidia-smi --list-gpus
 ```
 
 ### Verify Base & Devel CUDA Images (No GPU Required)
 
 ```bash {"name":"podman-verify-cuda-images","tag":"ci,podman","interactive":"false"}
 for img in \
-  nvcr.io/nvidia/cuda:13.5.1-base-ubuntu24.04 \
-  nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu24.04; do
+  nvcr.io/nvidia/cuda:13.5.1-base-ubuntu26.04 \
+  nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu26.04; do
   skopeo inspect --raw "docker://${img}" >/dev/null
   echo "OK: ${img}"
 done
@@ -64,7 +64,7 @@ done
 # Replace with a UUID from `nvidia-smi --list-gpus`
 GPU_UUID="GPU-dc598de6-dd4d-2f43-549f-f7b4847865a5"
 podman run --rm --device "nvidia.com/gpu=${GPU_UUID}" \
-  nvcr.io/nvidia/cuda:13.5.1-base-ubuntu24.04 nvidia-smi --list-gpus
+  nvcr.io/nvidia/cuda:13.5.1-base-ubuntu26.04 nvidia-smi --list-gpus
 ```
 
 > **Tip**
